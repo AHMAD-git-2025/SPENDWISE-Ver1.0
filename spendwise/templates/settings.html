@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings — SpendWise</title>
+<meta name="description" content="Manage profile, currency, theme, 60-day retention status, and password on SpendWise.">
+
+<script>
+(function(){
+  var dark = false;
+  try {
+    var t = localStorage.getItem('spendwiseTheme') || localStorage.getItem('spendwise_theme');
+    if (!t && localStorage.getItem('sw-dark') === '1') t = 'dark';
+    dark = (t === 'dark');
+  } catch(e) {}
+  var r = document.documentElement;
+  r.classList.toggle('dark', dark);
+  r.setAttribute('data-theme', dark ? 'dark' : 'light');
+  r.style.colorScheme = dark ? 'dark' : 'light';
+})();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/ui.css">
+
+<style>
+.retention-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.retention-left { display: flex; align-items: center; gap: 14px; }
+.retention-badge-icon { width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--line); color: var(--primary); display: grid; place-items: center; flex: none; }
+.retention-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+.retention-desc { font-size: 12.5px; color: var(--muted); margin: 0; max-width: 580px; }
+.retention-days { text-align: right; flex: none; }
+.retention-number { font-size: 26px; font-weight: 700; font-family: var(--font-heading); font-variant-numeric: tabular-nums; color: var(--primary); }
+.retention-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.retention-card.warning-10 { border-left-color: var(--amber); background: var(--amber-bg); }
+.retention-card.warning-10 .retention-number { color: var(--amber); }
+.retention-card.warning-5 { border-left-color: var(--amber); background: var(--amber-bg); }
+.retention-card.warning-5 .retention-number { color: var(--amber); }
+.retention-card.warning-1 { border-left-color: var(--red); background: var(--red-bg); }
+.retention-card.warning-1 .retention-number { color: var(--red); }
+
+.settings-nav { display: flex; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 26px; overflow-x: auto; }
+.tab-btn {
+  padding: 8px 14px; border-radius: var(--radius-md); border: 1px solid transparent; background: transparent;
+  font-family: var(--font-body); font-size: 13px; font-weight: 600; color: var(--muted);
+  cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+.tab-btn:hover { background: var(--surface-2); color: var(--ink); }
+.tab-btn.active { background: var(--card); border-color: var(--line); color: var(--primary); }
+
+.settings-pane { display: none; }
+.settings-pane.active { display: block; }
+
+.card { margin-bottom: 26px; overflow: hidden; }
+.card-header { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+.card-header h3 { margin: 0; font-size: 17px; }
+.card-header span { font-size: 12px; color: var(--muted); }
+.card-body { padding: 20px; }
+
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field { display: flex; flex-direction: column; margin-bottom: 14px; }
+.field.full { grid-column: 1 / -1; }
+
+.toggle-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); gap: 16px; }
+.toggle-item:last-child { border-bottom: 0; }
+.toggle-info h4 { margin: 0 0 3px; font-size: 14px; font-weight: 700; }
+.toggle-info p { margin: 0; font-size: 12px; color: var(--muted); }
+
+.danger-zone { border: 1px solid var(--red); background: var(--red-bg); border-radius: var(--radius-lg); padding: 20px; margin-top: 12px; }
+.danger-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); gap: 16px; flex-wrap: wrap; }
+.danger-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.danger-info h4 { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--red); }
+.danger-info p { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 580px; }
+
+@media (max-width: 900px) { .form-grid { grid-template-columns: 1fr; } .field.full { grid-column: auto; } }
+</style>
+</head>
+{% set active_page = 'settings' %}
+{% include '_sidebar.html' %}
+
+<!-- MAIN WRAPPER -->
+<main class="main">
+
+  <header class="topbar">
+    <div class="page-title">
+      <button class="mobile-menu-btn" id="mobileMenu" aria-label="Toggle Navigation Menu">
+        <svg class="ic"><use href="#i-menu" /></svg>
+      </button>
+      <div>
+        <h1>Settings</h1>
+        <p>Manage your account, preferences, theme, and data security.</p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="themeToggle" aria-label="Toggle dark/light theme" title="Toggle theme">
+        <svg class="ic"><use href="#i-moon" /></svg>
+      </button>
+
+      <div class="profile">
+        <button class="profile-btn" id="profileBtn" aria-haspopup="true" aria-expanded="false">
+          <div class="avatar" id="avatar">U</div>
+          <span id="userName">User</span>
+          <svg class="ic" style="width:14px;height:14px;"><use href="#i-chevron-down" /></svg>
+        </button>
+        <div class="profile-menu" id="profileMenu">
+          <a href="/dashboard"><svg class="ic"><use href="#i-home" /></svg> Dashboard</a>
+          <a href="/"><svg class="ic"><use href="#i-globe" /></svg> Home</a>
+          <button type="button" id="profileLogout"><svg class="ic"><use href="#i-logout" /></svg> Logout</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="content">
+
+    <!-- 60-DAY DATA RETENTION BANNER -->
+    <div class="retention-card" id="retentionCard">
+      <div class="retention-left">
+        <div class="retention-badge-icon" id="retentionIcon">
+          <svg class="ic"><use href="#i-shield" /></svg>
+        </div>
+        <div>
+          <div class="retention-title" id="retentionTitle">60-Day Data Retention Guarantee</div>
+          <p class="retention-desc" id="retentionDesc">
+            SpendWise maintains a clean 60-day local lifecycle for all financial transactions, budgets, and goals to protect your personal privacy.
+          </p>
+        </div>
+      </div>
+      <div class="retention-days">
+        <div class="retention-number" id="retentionDays">60</div>
+        <div class="retention-label">Days Remaining</div>
+      </div>
+    </div>
+
+    <!-- SETTINGS TABS -->
+    <nav class="settings-nav" aria-label="Settings categories">
+      <button class="tab-btn active" data-tab="profilePane">
+        <svg class="ic"><use href="#i-user" /></svg>
+        <span>Profile</span>
+      </button>
+      <button class="tab-btn" data-tab="preferencesPane">
+        <svg class="ic"><use href="#i-settings" /></svg>
+        <span>Preferences</span>
+      </button>
+      <button class="tab-btn" data-tab="securityPane">
+        <svg class="ic"><use href="#i-lock" /></svg>
+        <span>Security</span>
+      </button>
+      <button class="tab-btn" data-tab="dangerPane">
+        <svg class="ic"><use href="#i-alert" /></svg>
+        <span>Data & Privacy</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: PROFILE -->
+    <div class="settings-pane active" id="profilePane">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Personal Information</h3>
+            <span>Update your display name and login email</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <form id="profileForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="firstName">First Name</label>
+                <input type="text" id="firstName" required>
+              </div>
+              <div class="field">
+                <label for="lastName">Last Name</label>
+                <input type="text" id="lastName" required>
+              </div>
+              <div class="field full">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" required>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+              <button type="submit" class="btn btn-primary" id="saveProfileBtn">
+                <svg class="ic"><use href="#i-check" /></svg>
+                <span>Save Profile</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: PREFERENCES -->
+    <div class="settings-pane" id="preferencesPane">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Display & Localization</h3>
+            <span>Customize how amounts and dates are presented</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="currencySelect">Currency Symbol</label>
+              <select id="currencySelect">
+                <option value="INR" selected>Indian Rupee (₹)</option>
+                <option value="USD">US Dollar ($)</option>
+                <option value="EUR">Euro (€)</option>
+                <option value="GBP">British Pound (£)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dateFormatSelect">Date Format</label>
+              <select id="dateFormatSelect">
+                <option value="DD/MM/YYYY" selected>DD/MM/YYYY</option>
+                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:20px;">
+            <div class="toggle-item">
+              <div class="toggle-info">
+                <h4>Dark Theme</h4>
+                <p>Toggle deep dark blue interface for lower light fatigue.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="darkThemeSwitch">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-item">
+              <div class="toggle-info">
+                <h4>Budget Overrun Alerts</h4>
+                <p>Highlight categories in warning amber once spending reaches 80%.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="budgetAlertsSwitch" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; margin-top:24px;">
+            <button type="button" class="btn btn-primary" id="savePreferencesBtn">
+              <svg class="ic"><use href="#i-check" /></svg>
+              <span>Save Preferences</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: SECURITY -->
+    <div class="settings-pane" id="securityPane">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Change Password</h3>
+            <span>Ensure your account is protected by a strong password</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <form id="passwordForm">
+            <div class="field">
+              <label for="currentPassword">Current Password</label>
+              <input type="password" id="currentPassword" required>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="newPassword">New Password (min 8 characters)</label>
+                <input type="password" id="newPassword" minlength="8" required>
+              </div>
+              <div class="field">
+                <label for="confirmPassword">Confirm New Password</label>
+                <input type="password" id="confirmPassword" minlength="8" required>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+              <button type="submit" class="btn btn-primary" id="changePasswordBtn">
+                <svg class="ic"><use href="#i-lock" /></svg>
+                <span>Update Password</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: DATA & PRIVACY (DANGER ZONE) -->
+    <div class="settings-pane" id="dangerPane">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 style="color:var(--red);">Danger Zone</h3>
+            <span>Irreversible data and account actions</span>
+          </div>
+        </div>
+        <div class="card-body">
+
+          <div class="danger-zone">
+            <!-- ACTION 1: DELETE MY DATA -->
+            <div class="danger-row">
+              <div class="danger-info">
+                <h4>Delete My Data</h4>
+                <p>
+                  Permanently erase all your recorded income, expenses, budgets, and goals while retaining your login account.
+                </p>
+              </div>
+              <button type="button" class="btn" id="deleteDataBtn" style="background:#ea580c; color:#fff; border:0;">
+                <svg class="ic"><use href="#i-trash" /></svg>
+                <span>Delete My Data</span>
+              </button>
+            </div>
+
+            <!-- ACTION 2: DELETE ACCOUNT -->
+            <div class="danger-row" style="margin-top:14px;">
+              <div class="danger-info">
+                <h4>Delete My Account</h4>
+                <p>
+                  Permanently destroy your SpendWise account and all personal financial records. This operation cannot be reversed.
+                </p>
+              </div>
+              <button type="button" class="btn btn-danger" id="deleteAccountBtn">
+                <svg class="ic"><use href="#i-trash" /></svg>
+                <span>Delete Account</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </section>
+</main>
+</div>
+
+<script src="/static/js/ui.js"></script>
+<script>
+// Tab Navigation
+const tabButtons = document.querySelectorAll(".tab-btn");
+const tabPanes = document.querySelectorAll(".settings-pane");
+
+tabButtons.forEach(btn => {
+  btn.addEventListener("click", () => {
+    tabButtons.forEach(b => b.classList.remove("active"));
+    tabPanes.forEach(p => p.classList.remove("active"));
+
+    btn.classList.add("active");
+    const targetPane = document.getElementById(btn.dataset.tab);
+    if(targetPane) targetPane.classList.add("active");
+  });
+});
+
+// Load Settings & Trial State
+async function loadSettings(){
+  try {
+    const res = await fetch("/api/settings");
+    if(res.status === 401){
+      window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname);
+      return;
+    }
+    const data = await res.json();
+    if(data.user){
+      document.getElementById("firstName").value = data.user.first_name || "";
+      document.getElementById("lastName").value = data.user.last_name || "";
+      document.getElementById("email").value = data.user.email || "";
+
+      const fullName = `${data.user.first_name || ""} ${data.user.last_name || ""}`.trim() || "User";
+      document.getElementById("userName").textContent = fullName;
+      document.getElementById("avatar").textContent = (data.user.first_name || "U").charAt(0).toUpperCase();
+    }
+    if(data.preferences){
+      const curCode = data.preferences.currency || "INR";
+      document.getElementById("currencySelect").value = curCode;
+      if(window.SpendWiseCurrency) window.SpendWiseCurrency.setCode(curCode);
+      document.getElementById("dateFormatSelect").value = data.preferences.date_format || "DD/MM/YYYY";
+      document.getElementById("budgetAlertsSwitch").checked = data.preferences.budget_alerts !== false;
+    }
+  } catch(err){
+    console.error(err);
+  }
+
+  // Load Trial 60-day status
+  try {
+    const trialRes = await fetch("/api/trial");
+    if(trialRes.ok){
+      const tData = await trialRes.json();
+      const days = Number(tData.days_remaining ?? 60);
+      const daysEl = document.getElementById("retentionDays");
+      const cardEl = document.getElementById("retentionCard");
+      const titleEl = document.getElementById("retentionTitle");
+      const descEl = document.getElementById("retentionDesc");
+
+      if(daysEl) daysEl.textContent = days;
+
+      if(cardEl){
+        cardEl.classList.remove("warning-10", "warning-5", "warning-1");
+        if(days <= 1){
+          cardEl.classList.add("warning-1");
+          titleEl.textContent = "Urgent: Final Day of Retention Period";
+          descEl.textContent = "Your 60-day cycle completes today. To reset or clear your financial records safely, export or review your reports.";
+        } else if(days <= 5){
+          cardEl.classList.add("warning-5");
+          titleEl.textContent = "Attention: 5 Days Remaining in Data Cycle";
+          descEl.textContent = "Your financial cycle ends in 5 days. Ensure all necessary reports have been reviewed.";
+        } else if(days <= 10){
+          cardEl.classList.add("warning-10");
+          titleEl.textContent = "Notice: 10 Days Remaining in Data Cycle";
+        }
+      }
+    }
+  } catch(e){}
+
+  // Sync dark theme switch
+  const isDark = document.documentElement.classList.contains("dark") || document.body.classList.contains("dark");
+  document.getElementById("darkThemeSwitch").checked = isDark;
+}
+
+// Dark theme toggle switch in preferences
+document.getElementById("darkThemeSwitch")?.addEventListener("change", (e) => {
+  if(window.SpendWiseTheme){
+    window.SpendWiseTheme.set(e.target.checked ? "dark" : "light");
+  }
+});
+
+// Update Profile
+document.getElementById("profileForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("saveProfileBtn");
+  btn.disabled = true;
+
+  try {
+    const payload = {
+      first_name: document.getElementById("firstName").value.trim(),
+      last_name: document.getElementById("lastName").value.trim(),
+      email: document.getElementById("email").value.trim()
+    };
+    const res = await fetch("/api/settings/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.message || "Failed to update profile");
+
+    window.showToast("Profile details updated successfully!", "success");
+    const fullName = `${payload.first_name} ${payload.last_name}`.trim();
+    document.getElementById("userName").textContent = fullName;
+    document.getElementById("avatar").textContent = payload.first_name.charAt(0).toUpperCase();
+  } catch(err){
+    window.showToast(err.message || "Could not save profile", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Update Preferences
+document.getElementById("savePreferencesBtn")?.addEventListener("click", async () => {
+  const btn = document.getElementById("savePreferencesBtn");
+  btn.disabled = true;
+
+  try {
+    const payload = {
+      currency: document.getElementById("currencySelect").value,
+      date_format: document.getElementById("dateFormatSelect").value,
+      budget_alerts: document.getElementById("budgetAlertsSwitch").checked,
+      dark_mode: document.getElementById("darkThemeSwitch").checked
+    };
+    const res = await fetch("/api/settings/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.message || "Failed to update preferences");
+
+    if(window.SpendWiseCurrency) window.SpendWiseCurrency.setCode(payload.currency);
+    window.showToast("Preferences saved!", "success");
+  } catch(err){
+    window.showToast(err.message || "Could not save preferences", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Change Password
+document.getElementById("passwordForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const cur = document.getElementById("currentPassword").value;
+  const nw = document.getElementById("newPassword").value;
+  const conf = document.getElementById("confirmPassword").value;
+
+  if(nw !== conf){
+    window.showToast("New passwords do not match.", "error");
+    return;
+  }
+  if(nw.length < 8){
+    window.showToast("New password must be at least 8 characters long.", "error");
+    return;
+  }
+
+  const btn = document.getElementById("changePasswordBtn");
+  btn.disabled = true;
+
+  try {
+    const res = await fetch("/api/settings/password", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: cur, new_password: nw })
+    });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.message || "Password update failed");
+
+    window.showToast("Password updated successfully!", "success");
+    document.getElementById("passwordForm").reset();
+  } catch(err){
+    window.showToast(err.message || "Could not change password", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Delete My Data (Reset financial data without deleting user)
+document.getElementById("deleteDataBtn")?.addEventListener("click", async () => {
+  const confirmed = await window.spendwiseConfirm({
+    title: "Delete All Financial Data",
+    message: "This will permanently wipe all your income, expenses, budgets, and goals while keeping your account active. Are you sure you wish to proceed?",
+    confirmText: "Delete Financial Data",
+    isDestructive: true
+  });
+  if(!confirmed) return;
+
+  try {
+    const res = await fetch("/api/account/data", { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.message || "Failed to delete data");
+
+    window.showToast("All financial data has been wiped.", "success");
+    setTimeout(() => { window.location.href = "/dashboard"; }, 1000);
+  } catch(err){
+    window.showToast(err.message || "Could not wipe financial data", "error");
+  }
+});
+
+// Delete My Account
+document.getElementById("deleteAccountBtn")?.addEventListener("click", async () => {
+  const confirmed = await window.spendwiseConfirm({
+    title: "Delete SpendWise Account",
+    message: "Permanently delete your account along with all historical transactions, budgets, goals, and settings. This cannot be undone.",
+    confirmText: "Delete Account Permanently",
+    isDestructive: true
+  });
+  if(!confirmed) return;
+
+  try {
+    const res = await fetch("/api/account", { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.message || "Failed to delete account");
+
+    localStorage.removeItem("spendwiseUser");
+    window.showToast("Account deleted successfully.", "success");
+    setTimeout(() => { window.location.href = "/register"; }, 1000);
+  } catch(err){
+    window.showToast(err.message || "Could not delete account", "error");
+  }
+});
+
+// Drawer & Scrim handled by ui.js
+
+// Profile dropdown handled by ui.js
+
+// Logout
+function handleLogout(){
+  localStorage.removeItem("spendwiseUser");
+  fetch("/logout", { method: "POST" })
+    .catch(() => {})
+    .finally(() => { window.location.href = "/login"; });
+}
+document.getElementById("profileLogout")?.addEventListener("click", handleLogout);
+document.getElementById("sidebarLogout")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  handleLogout();
+});
+
+// Init
+loadSettings();
+</script>
+<script src="/static/js/quick_entry.js"></script>
+</body>
+</html>

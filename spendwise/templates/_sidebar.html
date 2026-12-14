@@ -1,0 +1,79 @@
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  <a class="dash-brand" href="/" aria-label="SpendWise Home" title="Home">
+    <span class="logo-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span class="wordmark">SpendWise</span>
+  </a>
+
+  <ul class="dash-nav">
+    <li class="nav-section nav-section-first">Ledger</li>
+    <li{% if active_page == 'dashboard' %} class="active"{% endif %}>
+      <a href="/dashboard"{% if active_page == 'dashboard' %} class="active" aria-current="page"{% endif %}>
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-layout" /></svg></span>
+        <span>Dashboard</span>
+      </a>
+    </li>
+    <li{% if active_page == 'income' %} class="active"{% endif %}>
+      <a href="/income"{% if active_page == 'income' %} class="active" aria-current="page"{% endif %}>
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-wallet" /></svg></span>
+        <span>Income</span>
+      </a>
+    </li>
+    <li{% if active_page == 'expenses' %} class="active"{% endif %}>
+      <a href="/expenses"{% if active_page == 'expenses' %} class="active" aria-current="page"{% endif %}>
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-receipt" /></svg></span>
+        <span>Expenses</span>
+      </a>
+    </li>
+    <li{% if active_page == 'budget' %} class="active"{% endif %}>
+      <a href="/budget"{% if active_page == 'budget' %} class="active" aria-current="page"{% endif %}>
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg></span>
+        <span>Budget</span>
+      </a>
+    </li>
+
+    <li class="nav-section">Planning</li>
+    <li{% if active_page == 'reports' %} class="active"{% endif %}>
+      <a href="/reports"{% if active_page == 'reports' %} class="active" aria-current="page"{% endif %}>
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-trend" /></svg></span>
+        <span>Reports</span>
+      </a>
+    </li>
+    <li{% if active_page == 'goals' %} class="active"{% endif %}>
+      <a href="/goals"{% if active_page == 'goals' %} class="active" aria-current="page"{% endif %}>
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-flag" /></svg></span>
+        <span>Goals</span>
+      </a>
+    </li>
+
+    <li class="nav-section">Pages</li>
+    <li>
+      <a href="/">
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-globe" /></svg></span>
+        <span>Home</span>
+      </a>
+    </li>
+    <li>
+      <a href="/about">
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-users" /></svg></span>
+        <span>About</span>
+      </a>
+    </li>
+    <li>
+      <a href="/contact">
+        <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-mail" /></svg></span>
+        <span>Contact</span>
+      </a>
+    </li>
+  </ul>
+
+  <div class="sidebar-bottom">
+    <a href="/settings"{% if active_page == 'settings' %} class="active" aria-current="page"{% endif %}>
+      <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-settings" /></svg></span>
+      <span>Settings</span>
+    </a>
+    <a href="#" id="sidebarLogout" class="logout-link">
+      <span class="dot"><svg class="ic" aria-hidden="true"><use href="#i-logout" /></svg></span>
+      <span>Logout</span>
+    </a>
+  </div>
+</aside>

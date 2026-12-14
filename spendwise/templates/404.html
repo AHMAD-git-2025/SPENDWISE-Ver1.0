@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ error_code|default('404') }} — {{ error_title|default('Page Not Found') }} | SpendWise</title>
+  <meta name="description" content="The requested page could not be found on SpendWise." />
+  <script>
+  (function(){
+    var dark = false;
+    try {
+      var t = localStorage.getItem('spendwiseTheme') || localStorage.getItem('spendwise_theme');
+      if (!t && localStorage.getItem('sw-dark') === '1') t = 'dark';
+      dark = (t === 'dark');
+    } catch(e) {}
+    var r = document.documentElement;
+    r.classList.toggle('dark', dark);
+    r.setAttribute('data-theme', dark ? 'dark' : 'light');
+    r.style.colorScheme = dark ? 'dark' : 'light';
+  })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/static/css/ui.css" />
+  <style>
+    .err-main {
+      max-width: 600px;
+      margin: 48px auto;
+      padding: 0 20px 64px;
+    }
+    .err-box {
+      padding: 36px 28px;
+      text-align: center;
+    }
+    .err-code {
+      font-family: var(--font-heading);
+      font-size: clamp(56px, 12vw, 88px);
+      line-height: 1;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .err-box h1 {
+      font-size: 24px;
+      margin: 0 0 10px;
+    }
+    .err-box p {
+      color: var(--muted);
+      font-size: 14.5px;
+      margin: 0 auto 24px;
+      max-width: 440px;
+    }
+    .err-acts {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .err-links {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+    }
+    .err-links a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .err-links a:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <nav class="pub-nav">
+    <a href="{{ '/dashboard' if session.get('user_id') else '/' }}" class="brand" aria-label="SpendWise">
+      <span class="logo-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="wordmark">SpendWise</span>
+    </a>
+    <div class="pub-nav-right">
+      <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+        <svg class="ic" aria-hidden="true"><use href="#i-moon" /></svg>
+      </button>
+    </div>
+  </nav>
+
+  <main class="err-main" role="main">
+    <section class="card err-box">
+      <div class="err-code">{{ error_code|default('404') }}</div>
+      <h1>{{ error_title|default('Page Not Found') }}</h1>
+      <p>{{ error_message|default('The page you are looking for does not exist, has been moved, or the link you followed is incorrect.') }}</p>
+
+      <div class="err-acts">
+        <a class="btn" href="/dashboard">
+          <svg class="ic" aria-hidden="true"><use href="#i-home" /></svg>
+          <span>Dashboard</span>
+        </a>
+        <a class="btn btn-secondary" href="/">
+          <span>Back to Home</span>
+        </a>
+        <button type="button" class="btn btn-secondary" onclick="window.history.back()">
+          <span>Go Back</span>
+        </button>
+      </div>
+
+      <nav class="err-links" aria-label="Helpful routes">
+        <a href="/income"><svg class="ic" aria-hidden="true"><use href="#i-wallet" /></svg> Income</a>
+        <a href="/expenses"><svg class="ic" aria-hidden="true"><use href="#i-receipt" /></svg> Expenses</a>
+        <a href="/budget"><svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg> Budget</a>
+        <a href="/contact"><svg class="ic" aria-hidden="true"><use href="#i-mail" /></svg> Contact</a>
+      </nav>
+    </section>
+  </main>
+
+  <script src="/static/js/ui.js"></script>
+</body>
+</html>

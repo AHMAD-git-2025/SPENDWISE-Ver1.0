@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About — SpendWise</title>
+<meta name="description" content="Who built SpendWise, why it exists, and what data is stored and for how long.">
+
+<script>
+(function(){
+  var dark = false;
+  try {
+    var t = localStorage.getItem('spendwiseTheme') || localStorage.getItem('spendwise_theme');
+    if (!t && localStorage.getItem('sw-dark') === '1') t = 'dark';
+    dark = (t === 'dark');
+  } catch(e) {}
+  var r = document.documentElement;
+  r.classList.toggle('dark', dark);
+  r.setAttribute('data-theme', dark ? 'dark' : 'light');
+  r.style.colorScheme = dark ? 'dark' : 'light';
+})();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/ui.css">
+
+<style>
+.about-wrap {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 56px) clamp(16px, 4vw, 32px) 64px;
+  display: grid;
+  gap: 26px;
+}
+.about-head h1 { font-size: clamp(28px, 4vw, 38px); margin: 0 0 10px; }
+.about-head p { font-size: 16px; color: var(--muted); margin: 0; }
+.about-card { padding: 22px 24px; }
+.about-card h2 { font-size: 19px; margin: 0 0 10px; }
+.about-card p { margin: 0 0 10px; color: var(--ink); font-size: 14.5px; }
+.about-card p:last-child { margin-bottom: 0; }
+.about-card ul { margin: 8px 0 0; padding-left: 20px; color: var(--ink); font-size: 14px; }
+.about-card li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<nav class="pub-nav">
+  <a href="/" class="brand">
+    <span class="logo-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span class="wordmark">SpendWise</span>
+  </a>
+
+  <ul class="pub-nav-links">
+    <li><a href="/">Home</a></li>
+    <li><a href="/about" class="active" aria-current="page">About</a></li>
+    <li><a href="/contact">Contact</a></li>
+  </ul>
+
+  <div class="pub-nav-right">
+    <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+      <svg class="ic" aria-hidden="true"><use href="#i-moon" /></svg>
+    </button>
+
+    <div id="authGuest" class="pub-auth-group">
+      <a href="/login" class="btn btn-secondary">Login</a>
+      <a href="/register" class="btn">Register</a>
+    </div>
+
+    <div id="authUser" class="pub-auth-group" style="display:none;">
+      <a href="/settings" class="user-badge-link" title="Account Settings">
+        <span class="avatar" id="navAvatar">U</span>
+        <span id="navUserName">Account</span>
+      </a>
+      <a href="/dashboard" class="btn">Dashboard</a>
+      <button type="button" id="logoutBtn" class="btn btn-secondary">Logout</button>
+    </div>
+  </div>
+</nav>
+
+<main class="about-wrap">
+  <div class="about-head">
+    <h1>About SpendWise</h1>
+    <p>A free rupee budget and expense tracker built for people in India who want a plain record book without linking a bank account.</p>
+  </div>
+
+  <section class="card about-card">
+    <h2>Who built it and why</h2>
+    <p>SpendWise was built by <strong>Ahmadraza Ansari</strong>, <strong>Yuvraj Chauhan</strong>, and <strong>Dhairya Joisar</strong>, 3rd-year Diploma in Engineering students.</p>
+    <p>We built it because most budget apps either ask for bank logins, show ads and loan offers, or bury simple daily tracking under cluttered menus. SpendWise focuses on recording rupee income, daily expenses, category budgets, savings goals, and printable statements.</p>
+  </section>
+
+  <section class="card about-card">
+    <h2>What data is stored, where, and for how long</h2>
+    <ul>
+      <li><strong>What is stored:</strong> Your name, email address, hashed password, display preferences, and the income, expenses, budgets, goals, and contact messages you submit.</li>
+      <li><strong>Where it is stored:</strong> In a cloud MySQL database hosted on Render and Aiven. We do not ask for bank credentials, card numbers, or UPI PINs.</li>
+      <li><strong>How long it is kept:</strong> Financial entries automatically expire and are deleted <strong>60 days</strong> after account creation. You can print reports in Reports before day 60, or clear your data and delete your account anytime in Settings.</li>
+    </ul>
+  </section>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="/register" class="btn">Create Free Account</a>
+    <a href="/contact" class="btn btn-secondary">Contact Us</a>
+  </div>
+</main>
+
+<footer class="pub-foot">
+  <div class="foot-links">
+    <a href="/">Home</a>
+    <a href="/about" class="active">About</a>
+    <a href="/contact">Contact</a>
+  </div>
+  <p>&copy; SpendWise — Personal rupee ledger for income, budgets, and savings goals.</p>
+</footer>
+
+<script src="/static/js/ui.js"></script>
+<script>
+async function checkAuth() {
+  try {
+    const res = await fetch("/api/dashboard", { headers: { "Accept": "application/json" } });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.success) {
+        document.getElementById("authGuest").style.display = "none";
+        document.getElementById("authUser").style.display = "flex";
+
+        const user = data.user || {};
+        const name = `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.username || "Account";
+        document.getElementById("navUserName").textContent = name;
+        document.getElementById("navAvatar").textContent = name.charAt(0).toUpperCase();
+
+        document.getElementById("logoutBtn").addEventListener("click", () => {
+          localStorage.removeItem("spendwiseUser");
+          fetch("/logout", { method: "POST" }).finally(() => window.location.reload());
+        });
+      }
+    }
+  } catch (e) {}
+}
+checkAuth();
+</script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact — SpendWise</title>
+<meta name="description" content="Send a question, bug report, or feedback to the SpendWise team.">
+
+<script>
+(function(){
+  var dark = false;
+  try {
+    var t = localStorage.getItem('spendwiseTheme') || localStorage.getItem('spendwise_theme');
+    if (!t && localStorage.getItem('sw-dark') === '1') t = 'dark';
+    dark = (t === 'dark');
+  } catch(e) {}
+  var r = document.documentElement;
+  r.classList.toggle('dark', dark);
+  r.setAttribute('data-theme', dark ? 'dark' : 'light');
+  r.style.colorScheme = dark ? 'dark' : 'light';
+})();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/ui.css">
+
+<style>
+.contact-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 56px) clamp(16px, 4vw, 32px) 64px;
+}
+.contact-head { margin-bottom: 30px; }
+.contact-head h1 { font-size: clamp(28px, 4vw, 36px); margin: 0 0 8px; }
+.contact-head p { color: var(--muted); font-size: 15px; margin: 0; }
+.contact-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 0.9fr;
+  gap: 26px;
+  align-items: start;
+}
+.contact-card { padding: 22px; }
+.contact-card h2 { font-size: 18px; margin: 0 0 14px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field { margin-bottom: 14px; }
+.info-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.info-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.info-item strong { display: block; margin-bottom: 2px; }
+.info-item span { color: var(--muted); }
+
+@media (max-width: 800px) {
+  .contact-grid { grid-template-columns: 1fr; }
+  .form-row { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="pub-nav">
+  <a href="/" class="brand">
+    <span class="logo-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span class="wordmark">SpendWise</span>
+  </a>
+
+  <ul class="pub-nav-links">
+    <li><a href="/">Home</a></li>
+    <li><a href="/about">About</a></li>
+    <li><a href="/contact" class="active" aria-current="page">Contact</a></li>
+  </ul>
+
+  <div class="pub-nav-right">
+    <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+      <svg class="ic" aria-hidden="true"><use href="#i-moon" /></svg>
+    </button>
+
+    <div id="authGuest" class="pub-auth-group">
+      <a href="/login" class="btn btn-secondary">Login</a>
+      <a href="/register" class="btn">Register</a>
+    </div>
+
+    <div id="authUser" class="pub-auth-group" style="display:none;">
+      <a href="/settings" class="user-badge-link" title="Account Settings">
+        <span class="avatar" id="navAvatar">U</span>
+        <span id="navUserName">Account</span>
+      </a>
+      <a href="/dashboard" class="btn">Dashboard</a>
+      <button type="button" id="logoutBtn" class="btn btn-secondary">Logout</button>
+    </div>
+  </div>
+</nav>
+
+<main class="contact-wrap">
+  <div class="contact-head">
+    <h1>Contact Us</h1>
+    <p>Send a question, bug report, or feedback. Messages are saved to the database.</p>
+  </div>
+
+  <div class="contact-grid">
+    <div class="card contact-card">
+      <h2>Send a message</h2>
+      <form id="contactForm">
+        <div class="form-row">
+          <div class="field">
+            <label for="contactName">Your Name</label>
+            <input type="text" id="contactName" placeholder="e.g. Rohan Patel" required>
+          </div>
+          <div class="field">
+            <label for="contactEmail">Your Email</label>
+            <input type="email" id="contactEmail" placeholder="e.g. rohan@example.com" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="contactSubject">Subject</label>
+          <select id="contactSubject">
+            <option value="General Inquiry">General Question</option>
+            <option value="Bug Report">Bug Report</option>
+            <option value="Data & Privacy">Data &amp; 60-Day Retention</option>
+            <option value="Feature Request">Feature Suggestion</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="contactMessage">Message</label>
+          <textarea id="contactMessage" placeholder="Write your message..." required></textarea>
+        </div>
+        <button type="submit" class="btn" id="contactSubmitBtn">Send Message</button>
+      </form>
+    </div>
+
+    <div class="card contact-card">
+      <h2>Project Info</h2>
+      <div class="info-item">
+        <strong>Support Email</strong>
+        <span>support@spendwise.example</span>
+      </div>
+      <div class="info-item">
+        <strong>Built By</strong>
+        <span>Ahmadraza Ansari, Yuvraj Chauhan, Dhairya Joisar (3rd-year Diploma in Engineering)</span>
+      </div>
+      <div class="info-item">
+        <strong>Data &amp; Account Deletion</strong>
+        <span>Manage or delete your records anytime in <a href="/settings">Settings</a>.</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="pub-foot">
+  <div class="foot-links">
+    <a href="/">Home</a>
+    <a href="/about">About</a>
+    <a href="/contact" class="active">Contact</a>
+  </div>
+  <p>&copy; SpendWise — Personal rupee ledger for income, budgets, and savings goals.</p>
+</footer>
+
+<script src="/static/js/ui.js"></script>
+<script>
+document.getElementById("contactForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("contactSubmitBtn");
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Sending...";
+
+  try {
+    const res = await fetch("/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        name: document.getElementById("contactName").value.trim(),
+        email: document.getElementById("contactEmail").value.trim(),
+        subject: document.getElementById("contactSubject").value,
+        message: document.getElementById("contactMessage").value.trim()
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || "Could not send your message.");
+    }
+    window.showToast(data.message || "Message received.", "success");
+    document.getElementById("contactForm").reset();
+  } catch (err) {
+    window.showToast(err.message || "Could not send message.", "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+});
+
+async function checkAuth(){
+  try {
+    const res = await fetch("/api/dashboard", { headers: { "Accept": "application/json" } });
+    if(res.ok){
+      const data = await res.json();
+      if(data && data.success){
+        document.getElementById("authGuest").style.display = "none";
+        document.getElementById("authUser").style.display = "flex";
+
+        const user = data.user || {};
+        const name = `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.username || "Account";
+        document.getElementById("navUserName").textContent = name;
+        document.getElementById("navAvatar").textContent = name.charAt(0).toUpperCase();
+
+        const cName = document.getElementById("contactName");
+        const cEmail = document.getElementById("contactEmail");
+        if (cName && !cName.value && name !== "Account") cName.value = name;
+        if (cEmail && !cEmail.value && user.email) cEmail.value = user.email;
+
+        document.getElementById("logoutBtn").addEventListener("click", () => {
+          localStorage.removeItem("spendwiseUser");
+          fetch("/logout", { method: "POST" }).finally(() => window.location.reload());
+        });
+      }
+    }
+  } catch(e){}
+}
+checkAuth();
+</script>
+</body>
+</html>

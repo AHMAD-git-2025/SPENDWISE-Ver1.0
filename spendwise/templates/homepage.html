@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpendWise — Personal Rupee Budget &amp; Expense Ledger</title>
+<meta name="description" content="Free personal budget and expense tracker in Indian rupees. Record income, expenses, category budgets, and savings goals without connecting a bank account.">
+
+<script>
+(function(){
+  var dark = false;
+  try {
+    var t = localStorage.getItem('spendwiseTheme') || localStorage.getItem('spendwise_theme');
+    if (!t && localStorage.getItem('sw-dark') === '1') t = 'dark';
+    dark = (t === 'dark');
+  } catch(e) {}
+  var r = document.documentElement;
+  r.classList.toggle('dark', dark);
+  r.setAttribute('data-theme', dark ? 'dark' : 'light');
+  r.style.colorScheme = dark ? 'dark' : 'light';
+})();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/ui.css">
+
+<style>
+.hero {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(36px, 6vw, 72px) clamp(16px, 4vw, 32px) 40px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  gap: 44px;
+  align-items: start;
+}
+.hero-tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-light);
+  border: 1px solid var(--primary);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 14px;
+}
+.hero h1 {
+  font-size: clamp(30px, 4.2vw, 44px);
+  line-height: 1.12;
+  margin: 0 0 14px;
+}
+.hero p.lead {
+  font-size: 16px;
+  color: var(--muted);
+  margin: 0 0 22px;
+  max-width: 520px;
+}
+.hero-facts {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.hero-facts li { display: flex; align-items: center; gap: 8px; }
+.hero-facts .ic { color: var(--primary); width: 16px; height: 16px; }
+.cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Example Ledger Card (Clearly labeled Example) */
+.example-card {
+  padding: 20px;
+  border-top: 3px solid var(--primary);
+}
+.ex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.ex-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.ex-bal {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ex-budget {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.ex-budget-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.ex-track {
+  height: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ex-fill { height: 100%; background: var(--primary); width: 68%; }
+
+/* Walkthrough Example Section */
+.walkthrough {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 32px) 48px;
+  border-top: 1px solid var(--line);
+}
+.walkthrough h2 { font-size: clamp(22px, 3vw, 28px); margin: 0 0 8px; }
+.walkthrough > p { color: var(--muted); margin: 0 0 22px; max-width: 640px; }
+.flow-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.flow-box { padding: 18px; }
+.flow-num {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+  margin-bottom: 6px;
+}
+.flow-box h3 { font-size: 16px; margin: 0 0 8px; }
+.flow-box p { font-size: 13.5px; color: var(--muted); margin: 0; }
+
+/* FAQ Section */
+.faq-sec {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px clamp(16px, 4vw, 32px) 56px;
+}
+.faq-sec h2 { font-size: clamp(22px, 3vw, 26px); margin: 0 0 16px; }
+.faq-list { display: grid; gap: 14px; }
+.faq-item {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+}
+.faq-item summary {
+  font-weight: 700;
+  font-size: 14.5px;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item p { margin: 10px 0 0; color: var(--muted); font-size: 13.5px; }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; }
+  .flow-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="pub-nav">
+  <a href="/" class="brand">
+    <span class="logo-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span class="wordmark">SpendWise</span>
+  </a>
+
+  <ul class="pub-nav-links">
+    <li><a href="/" class="active" aria-current="page">Home</a></li>
+    <li><a href="/about">About</a></li>
+    <li><a href="/contact">Contact</a></li>
+  </ul>
+
+  <div class="pub-nav-right">
+    <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+      <svg class="ic" aria-hidden="true"><use href="#i-moon" /></svg>
+    </button>
+
+    <div id="authGuest" class="pub-auth-group">
+      <a href="/login" class="btn btn-secondary">Login</a>
+      <a href="/register" class="btn">Register</a>
+    </div>
+
+    <div id="authUser" class="pub-auth-group" style="display:none;">
+      <a href="/settings" class="user-badge-link" title="Account Settings">
+        <span class="avatar" id="navAvatar">U</span>
+        <span id="navUserName">Account</span>
+      </a>
+      <a href="/dashboard" class="btn">Dashboard</a>
+      <button type="button" onclick="handleLogout()" class="btn btn-secondary">Logout</button>
+    </div>
+  </div>
+</nav>
+
+<section class="hero">
+  <div>
+    <span class="hero-tag">Free · Indian Rupees (₹) · No Bank Login</span>
+    <h1>A plain monthly ledger for your income, expenses, and budgets.</h1>
+    <p class="lead">Record what comes in and what goes out in rupees. Set category limits, track savings goals, and print your monthly statement.</p>
+
+    <ul class="hero-facts">
+      <li><svg class="ic" aria-hidden="true"><use href="#i-check" /></svg> Log entries manually, with Quick-Add (<code>250 chai</code>), or via SMS/CSV import</li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-check" /></svg> No bank password, debit card, or UPI PIN asked</li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-check" /></svg> 60-day data retention from account creation, with wipe/delete in Settings</li>
+    </ul>
+
+    <div class="cta-row">
+      <a href="/register" id="heroCta" class="btn">
+        <span>Create Free Account</span>
+        <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg>
+      </a>
+      <a href="#example" class="btn btn-secondary">See an Example</a>
+    </div>
+  </div>
+
+  <div class="card example-card" aria-label="Example passbook preview">
+    <div class="ex-head">
+      <div>
+        <div style="font-size:12px;color:var(--muted);font-weight:600;">Monthly Balance</div>
+        <div class="ex-bal" id="showBal">₹28,530.00</div>
+      </div>
+      <span class="ex-label">Example</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Entry</th>
+            <th scope="col">Category</th>
+            <th scope="col" class="num-col">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Monthly Salary</td>
+            <td>Salary</td>
+            <td class="num-col amt-in" id="showInc">+₹42,350.00</td>
+          </tr>
+          <tr>
+            <td>Grocery Store</td>
+            <td>Food</td>
+            <td class="num-col amt-out">−₹1,285.00</td>
+          </tr>
+          <tr>
+            <td>Metro &amp; Auto</td>
+            <td>Transport</td>
+            <td class="num-col amt-out" id="showExp">−₹340.00</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="ex-budget">
+      <div class="ex-budget-top">
+        <span>Food &amp; Dining Budget (Example)</span>
+        <span>₹6,840 / ₹10,000 (68%)</span>
+      </div>
+      <div class="ex-track"><div class="ex-fill"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="walkthrough" id="example">
+  <h2>How one entry moves through your ledger</h2>
+  <p>For example, when you type <code>340 lunch upi</code> in Quick-Add and press Enter:</p>
+
+  <div class="flow-grid">
+    <div class="card flow-box">
+      <div class="flow-num">1. Entry Saved</div>
+      <h3>Added to Expenses</h3>
+      <p>SpendWise fills Description ("Lunch"), Amount (₹340), Category (Food), Payment (UPI), and today's date, then saves it to your account.</p>
+    </div>
+    <div class="card flow-box">
+      <div class="flow-num">2. Budget Updated</div>
+      <h3>Food Limit Recalculated</h3>
+      <p>Your Food &amp; Dining budget immediately adds ₹340 to this month's spent total and warns you if it passes 80% or 100%.</p>
+    </div>
+    <div class="card flow-box">
+      <div class="flow-num">3. Statement Ready</div>
+      <h3>Visible in Dashboard &amp; Reports</h3>
+      <p>Your monthly balance drops by ₹340, and the row appears in your printable Reports statement right away.</p>
+    </div>
+  </div>
+</section>
+
+<section class="faq-sec" aria-label="Frequently Asked Questions">
+  <h2>Common Questions</h2>
+  <div class="faq-list">
+    <details class="faq-item">
+      <summary>Do I have to connect my bank account? <span>+</span></summary>
+      <p>No. SpendWise never asks for bank logins, card numbers, or UPI PINs. You enter transactions yourself, use Quick-Add, or paste SMS/CSV lines.</p>
+    </details>
+    <details class="faq-item">
+      <summary>How does the 60-day retention rule work? <span>+</span></summary>
+      <p>Financial records are kept in our cloud database for 60 days from the date you create your account, then deleted automatically. You can print or save reports in Reports before day 60, or clear your data or delete your account anytime in Settings.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Where is my data stored? <span>+</span></summary>
+      <p>Your account and entries are stored in a cloud MySQL database hosted on Render and Aiven, isolated to your login session.</p>
+    </details>
+  </div>
+</section>
+
+<footer class="pub-foot">
+  <div class="foot-links">
+    <a href="/">Home</a>
+    <a href="/about">About</a>
+    <a href="/contact">Contact</a>
+  </div>
+  <p>&copy; SpendWise — Personal rupee ledger for income, budgets, and savings goals.</p>
+</footer>
+
+<script src="/static/js/ui.js"></script>
+<script>
+async function checkAuth(){
+  try {
+    const res = await fetch("/api/dashboard", { headers: { "Accept": "application/json" } });
+    if(res.ok){
+      const data = await res.json();
+      if(data && data.success){
+        const guest = document.getElementById("authGuest");
+        const userGroup = document.getElementById("authUser");
+        if(guest) guest.style.display = "none";
+        if(userGroup) userGroup.style.display = "flex";
+
+        const user = data.user || {};
+        const name = `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.username || "Account";
+        const navName = document.getElementById("navUserName");
+        const navAv = document.getElementById("navAvatar");
+        if(navName) navName.textContent = name;
+        if(navAv) navAv.textContent = name.charAt(0).toUpperCase();
+
+        const heroCta = document.getElementById("heroCta");
+        if(heroCta){
+          heroCta.href = "/dashboard";
+          const span = heroCta.querySelector("span");
+          if(span) span.textContent = "Go to Dashboard";
+        }
+      }
+    }
+  } catch(e){}
+}
+
+function handleLogout(){
+  localStorage.removeItem("spendwiseUser");
+  fetch("/logout", { method: "POST" })
+    .catch(() => {})
+    .finally(() => { window.location.href = "/login"; });
+}
+
+checkAuth();
+</script>
+</body>
+</html>

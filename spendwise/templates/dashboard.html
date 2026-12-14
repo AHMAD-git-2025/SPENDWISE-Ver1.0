@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard — SpendWise</title>
+<script>
+(function(){
+  var dark = false;
+  try {
+    var t = localStorage.getItem('spendwiseTheme') || localStorage.getItem('spendwise_theme');
+    if (!t && localStorage.getItem('sw-dark') === '1') t = 'dark';
+    dark = (t === 'dark');
+  } catch(e) {}
+  var r = document.documentElement;
+  r.classList.toggle('dark', dark);
+  r.setAttribute('data-theme', dark ? 'dark' : 'light');
+  r.style.colorScheme = dark ? 'dark' : 'light';
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="/static/css/ui.css">
+<style>
+.wrap {
+  padding: clamp(20px, 3.2vw, 32px) clamp(18px, 3vw, 36px) 56px;
+  display: grid;
+  gap: 28px;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+}
+.dash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dash-head h2 { font-size: clamp(22px, 2.8vw, 28px); margin: 0; }
+.dash-head p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+
+/* Most prominent element: Quick-Add Bar */
+.quick-hero {
+  padding: 18px 20px;
+  border-left: 4px solid var(--primary);
+}
+.quick-hero-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.quick-hero-head h3 { margin: 0; font-size: 16px; }
+.quick-hero-head span { font-size: 12.5px; color: var(--muted); }
+.quick-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quick-row input { flex: 1; min-width: 220px; }
+.quick-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+/* Primary Monthly Answer Strip */
+.month-strip {
+  display: grid;
+  grid-template-columns: 1.35fr 1.25fr 0.9fr;
+  gap: 20px;
+}
+.stat-box { padding: 18px 20px; }
+.stat-box .lb {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.stat-box .vl {
+  font-family: var(--font-heading);
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 700;
+  margin: 6px 0 4px;
+}
+.stat-box .sub-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.stat-box.accent-box { border-top: 3px solid var(--primary); }
+
+/* Unequal 2-column Ledger Layout */
+.ledger-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.col-stack { display: grid; gap: 24px; min-width: 0; }
+.sec-card { padding: 18px 20px; min-width: 0; }
+.sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.sec-head h3 { margin: 0; font-size: 16px; }
+.sec-head a, .sec-head span { font-size: 12.5px; color: var(--muted); text-decoration: none; }
+.sec-head a:hover { color: var(--primary); text-decoration: underline; }
+
+.chart { position: relative; height: 240px; }
+.bar { margin-bottom: 12px; }
+.bar:last-child { margin-bottom: 0; }
+.bar .r { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+.bar .r span { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.track { height: 8px; border-radius: 2px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.track i { display: block; height: 100%; width: 0; background: var(--primary); }
+.track i.warn { background: var(--amber); }
+.track i.bad { background: var(--red); }
+
+.trial {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.trial.show { display: flex; }
+.trial.warn { background: var(--amber-bg); border-color: var(--amber); }
+.trial.exp { background: var(--red-bg); border-color: var(--red); }
+.trial b { display: block; font-size: 13.5px; }
+.trial span { font-size: 12.5px; color: var(--muted); }
+.note {
+  display: none;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--red-bg);
+  color: var(--red);
+  border: 1px solid var(--red);
+}
+.note.show { display: inline-block; }
+
+@media (max-width: 960px) {
+  .month-strip { grid-template-columns: 1fr; }
+  .ledger-layout { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="scrim" id="scrim"></div>
+<div class="app">
+{% set active_page = 'dashboard' %}
+{% include '_sidebar.html' %}
+<div class="main">
+ <header class="topbar">
+  <div class="page-title">
+   <button class="mobile-menu-btn" id="menu" aria-label="Open menu"><svg class="ic" aria-hidden="true"><use href="#i-menu" /></svg></button>
+   <div>
+    <h1>Dashboard</h1>
+    <p>Monthly balance, budgets, and recent entries.</p>
+   </div>
+  </div>
+  <div class="top-actions">
+   <span class="note" id="note">Could not load database records</span>
+   <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme"><svg class="ic" aria-hidden="true"><use href="#i-moon" /></svg></button>
+   <div class="profile">
+    <button type="button" class="profile-btn" id="profileBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+     <span class="avatar" id="av">U</span>
+     <span id="uname">Account</span>
+     <svg class="ic" style="width:14px;height:14px" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+    </button>
+    <div class="profile-menu" id="profileMenu">
+     <a href="/settings"><svg class="ic" aria-hidden="true"><use href="#i-settings" /></svg> Account Settings</a>
+     <a href="/"><svg class="ic" aria-hidden="true"><use href="#i-globe" /></svg> Home</a>
+     <button type="button" id="profileLogout"><svg class="ic" aria-hidden="true"><use href="#i-logout" /></svg> Logout</button>
+    </div>
+   </div>
+  </div>
+ </header>
+
+ <main class="wrap">
+  <div class="dash-head">
+   <div>
+    <h2 id="greetingHead">Welcome back<span id="first"></span></h2>
+    <p id="monthSummaryText">Checking your monthly passbook...</p>
+   </div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn btn-secondary" href="/expenses">Expenses Ledger</a>
+    <a class="btn btn-secondary" href="/income">Income Ledger</a>
+   </div>
+  </div>
+
+  <!-- Most Prominent Action: Quick-Add -->
+  <section class="card quick-hero" aria-label="Quick-Add Transaction">
+   <div class="quick-hero-head">
+    <h3>Record a transaction</h3>
+    <span>Type an entry like <code>250 chai</code> or <code>Salary 45000 bank</code>, or press <code>Ctrl+K</code> anywhere</span>
+   </div>
+   <div class="quick-row">
+    <label for="dashQuickInput" class="sw-sr-select">Quick-Add transaction</label>
+    <input type="text" id="dashQuickInput" placeholder="Example: 250 chai upi   or   180 metro yesterday   or   Salary 45000 bank" autocomplete="off">
+    <button type="button" class="btn" id="dashQuickSubmit">Add Entry</button>
+    <button type="button" class="btn btn-secondary" onclick="window.SpendWiseQuick && window.SpendWiseQuick.openModal('expense')">Full Quick-Add</button>
+   </div>
+   <div class="quick-chips" id="dashQuickChips">
+    <button type="button" class="sw-chip" data-quick="50 tea upi">Tea/Chai (50)</button>
+    <button type="button" class="sw-chip" data-quick="200 lunch upi">Lunch (200)</button>
+    <button type="button" class="sw-chip" data-quick="180 cab upi">Cab/Auto (180)</button>
+    <button type="button" class="sw-chip" data-quick="600 groceries upi">Groceries (600)</button>
+   </div>
+  </section>
+
+  <div class="trial" id="trial">
+   <div>
+    <b id="tt">60-Day Data Retention Active</b>
+    <span id="tx">Checking account window...</span>
+   </div>
+   <a class="btn btn-secondary" href="/settings" id="tb">Manage in Settings</a>
+  </div>
+
+  <!-- Primary Monthly Question: How am I doing this month? -->
+  <section class="month-strip" aria-label="This month summary">
+   <div class="card stat-box accent-box">
+    <div class="lb">This Month's Balance</div>
+    <div class="vl" id="vBal">₹0</div>
+    <div class="sub-row">
+     <span>Income: <strong class="amt-in" id="vInc">+₹0</strong></span>
+     <span>Spent: <strong class="amt-out" id="vExp">−₹0</strong></span>
+    </div>
+   </div>
+   <div class="card stat-box">
+    <div class="lb">Spent vs. Budget (This Month)</div>
+    <div class="vl" id="vBudgetStatus">No budget set</div>
+    <div class="sub-row">
+     <span id="vBudgetSub">Set a category limit in Budget to track monthly spending.</span>
+    </div>
+   </div>
+   <div class="card stat-box">
+    <div class="lb">Goal Savings &amp; Retention</div>
+    <div class="vl" id="vSav">₹0</div>
+    <div class="sub-row">
+     <span id="vDaysLeft">60-day account period</span>
+    </div>
+   </div>
+  </section>
+
+  <!-- Unequal 2-Column Ledger -->
+  <section class="ledger-layout">
+   <div class="col-stack">
+    <div class="card sec-card">
+     <div class="sec-head">
+      <h3>Recent Ledger Entries</h3>
+      <a href="/expenses">View all entries</a>
+     </div>
+     <div id="txs"></div>
+    </div>
+
+    <div class="card sec-card">
+     <div class="sec-head">
+      <h3>Income vs. Expenses (Last 6 Months)</h3>
+      <span>Amounts in <span id="chartUnitLabel">₹</span></span>
+     </div>
+     <div class="chart"><canvas id="cBar"></canvas></div>
+    </div>
+   </div>
+
+   <div class="col-stack">
+    <div class="card sec-card">
+     <div class="sec-head">
+      <h3>Category Budgets</h3>
+      <a href="/budget">Manage</a>
+     </div>
+     <div id="bud"></div>
+    </div>
+
+    <div class="card sec-card">
+     <div class="sec-head">
+      <h3>Savings Goals</h3>
+      <a href="/goals">Manage</a>
+     </div>
+     <div id="goals"></div>
+    </div>
+
+    <div class="card sec-card">
+     <div class="sec-head">
+      <h3>Spending by Category</h3>
+      <span>Current total (<span id="pieUnitLabel">₹</span>)</span>
+     </div>
+     <div class="chart" style="height:210px;"><canvas id="cPie"></canvas></div>
+    </div>
+   </div>
+  </section>
+ </main>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = v => window.SpendWiseCurrency ? window.SpendWiseCurrency.format(v, 0) : ('₹' + Math.round(+v || 0).toLocaleString('en-IN'));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let charts = [];
+let highlightNextTx = false;
+let data = {
+  user: {},
+  summary: { balance: 0, total_income: 0, total_expenses: 0, monthly_income: 0, monthly_expenses: 0 },
+  budgets: { count: 0, items: [] },
+  goals: { count: 0, saved: 0, items: [] },
+  recent_transactions: [],
+  monthly_trend: [],
+  category_expenses: []
+};
+
+function bar(name, spent, limit) {
+  const p = limit ? Math.round((spent / limit) * 100) : 0;
+  const c = p >= 100 ? 'bad' : p >= 80 ? 'warn' : '';
+  return `<div class="bar"><div class="r">${esc(name)}<span>${money(spent)} / ${money(limit)} (${p}%)</span></div><div class="track"><i class="${c}" data-width="${Math.min(p, 100)}%" style="width:0%"></i></div></div>`;
+}
+
+function render(d) {
+  const u = d.user || {};
+  const s = d.summary || {};
+  const fullName = `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username || 'Account';
+
+  $('uname').textContent = fullName;
+  $('av').textContent = (fullName[0] || 'U').toUpperCase();
+  $('first').textContent = u.first_name ? `, ${u.first_name}` : '';
+
+  const mInc = Number(s.monthly_income ?? s.total_income ?? 0);
+  const mExp = Number(s.monthly_expenses ?? s.total_expenses ?? 0);
+  const bal = Number(s.balance ?? (mInc - mExp));
+
+  $('vBal').textContent = (bal < 0 ? '−' : '') + money(Math.abs(bal));
+  $('vInc').textContent = '+' + money(s.total_income || 0);
+  $('vExp').textContent = '−' + money(s.total_expenses || 0);
+  $('vSav').textContent = money(d.goals?.saved || 0);
+
+  const b = d.budgets?.items || [];
+  const totalBudgetLimit = b.reduce((acc, x) => acc + Number(x.limit || x.amount || 0), 0);
+  const totalBudgetSpent = b.reduce((acc, x) => acc + Number(x.spent || 0), 0);
+  if (totalBudgetLimit > 0) {
+    const pct = Math.round((totalBudgetSpent / totalBudgetLimit) * 100);
+    $('vBudgetStatus').textContent = `${money(totalBudgetSpent)} / ${money(totalBudgetLimit)}`;
+    $('vBudgetSub').textContent = pct > 100
+      ? `Over monthly budget by ${money(totalBudgetSpent - totalBudgetLimit)} (${pct}%).`
+      : `${money(totalBudgetLimit - totalBudgetSpent)} remaining (${pct}% used).`;
+    $('monthSummaryText').textContent = `This month: +${money(mInc)} in, −${money(mExp)} spent across ${b.length} active budget${b.length === 1 ? '' : 's'}.`;
+  } else {
+    $('vBudgetStatus').textContent = `${money(mExp)} spent`;
+    $('vBudgetSub').textContent = 'No monthly budget limits set yet.';
+    $('monthSummaryText').textContent = `Total recorded: +${money(s.total_income || 0)} income, −${money(s.total_expenses || 0)} expenses.`;
+  }
+
+  const sym = window.SpendWiseCurrency ? window.SpendWiseCurrency.getSymbol() : '₹';
+  $('chartUnitLabel').textContent = sym;
+  $('pieUnitLabel').textContent = sym;
+
+  const tx = d.recent_transactions || [];
+  $('txs').innerHTML = tx.length
+    ? `<div class="table-wrap"><table>
+        <thead><tr><th scope="col">Date</th><th scope="col">Entry</th><th scope="col">Category</th><th scope="col" class="num-col">Amount</th></tr></thead>
+        <tbody>${tx.map(t => {
+          const isInc = t.type === 'income';
+          const dt = t.date ? new Date(t.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
+          return `<tr>
+            <td>${esc(dt)}</td>
+            <td><strong>${esc(t.name)}</strong></td>
+            <td>${esc(t.category || 'Other')}</td>
+            <td class="num-col ${isInc ? 'amt-in' : 'amt-out'}">${isInc ? '+' : '−'}${money(t.amount)}</td>
+          </tr>`;
+        }).join('')}</tbody>
+       </table></div>`
+    : '<p class="empty">No transactions yet. Type <code>250 chai</code> in Quick-Add above or import a CSV on Expenses.</p>';
+
+  $('bud').innerHTML = b.length
+    ? b.map(x => bar(x.category, x.spent, x.limit)).join('')
+    : '<p class="empty">No budgets set for this month. Add a limit in <a href="/budget">Budget</a>.</p>';
+
+  const g = d.goal_items || d.goals?.items || [];
+  $('goals').innerHTML = g.length
+    ? g.map(x => bar(x.name, x.saved, x.target)).join('')
+    : '<p class="empty">No savings goals yet. Create one in <a href="/goals">Goals</a>.</p>';
+
+  if (highlightNextTx) {
+    highlightNextTx = false;
+    const firstRow = $('txs').querySelector('tbody tr');
+    if (firstRow && window.spendwiseHighlightRow) {
+      window.spendwiseHighlightRow(firstRow);
+    }
+  }
+  if (window.spendwiseAnimateProgress) {
+    window.spendwiseAnimateProgress($('bud'));
+    window.spendwiseAnimateProgress($('goals'));
+  }
+
+  draw(d);
+}
+
+function draw(d) {
+  charts.forEach(c => c.destroy());
+  charts = [];
+  if (!window.Chart) return;
+
+  const dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
+  const grid = dark ? '#33302A' : '#E6E1D6';
+  const tick = dark ? '#B0AA9C' : '#5C584F';
+  const sym = window.SpendWiseCurrency ? window.SpendWiseCurrency.getSymbol() : '₹';
+  const loc = window.SpendWiseCurrency ? window.SpendWiseCurrency.getLocale() : 'en-IN';
+  const m = d.monthly_trend || [];
+  const lbl = m.map(x => {
+    const [y, mo] = String(x.month).split('-').map(Number);
+    return new Date(y, mo - 1, 1).toLocaleDateString('en-IN', { month: 'short' });
+  });
+
+  charts.push(new Chart($('cBar'), {
+    type: 'bar',
+    data: {
+      labels: lbl,
+      datasets: [
+        { label: `Income (${sym})`, data: m.map(x => +x.income || 0), backgroundColor: '#155E42', maxBarThickness: 22 },
+        { label: `Expenses (${sym})`, data: m.map(x => +x.expense || 0), backgroundColor: '#B42318', maxBarThickness: 22 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      scales: {
+        y: {
+          beginAtZero: true,
+          grid: { color: grid },
+          border: { display: false },
+          ticks: { color: tick, maxTicksLimit: 5, callback: v => sym + (+v).toLocaleString(loc) }
+        },
+        x: { grid: { display: false }, ticks: { color: tick } }
+      },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: tick, boxWidth: 10 } },
+        tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + money(c.raw) } }
+      }
+    }
+  }));
+
+  const cat = d.category_expenses || [];
+  charts.push(new Chart($('cPie'), {
+    type: 'doughnut',
+    data: {
+      labels: cat.map(c => `${c.category} (${sym})`),
+      datasets: [{
+        data: cat.map(c => +c.amount || 0),
+        backgroundColor: ['#155E42', '#274C77', '#9A5B00', '#B42318', '#5C584F', '#8C7A5B', '#3E6B5C'],
+        borderWidth: 1,
+        borderColor: dark ? '#1C1B18' : '#FFFFFF'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '64%',
+      animation: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: tick, boxWidth: 10, padding: 10 } },
+        tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + money(c.raw) } }
+      }
+    }
+  }));
+}
+
+async function load() {
+  try {
+    const r = await fetch('/api/dashboard', { credentials: 'same-origin' });
+    const j = await r.json();
+    if (!r.ok || !j.success) throw new Error('Dashboard fetch failed');
+    data = j;
+    $('note').classList.remove('show');
+    if (j.user && j.user.currency && window.SpendWiseCurrency) {
+      window.SpendWiseCurrency.setCode(j.user.currency);
+    }
+    trial();
+  } catch (e) {
+    $('note').classList.add('show');
+  }
+  render(data);
+}
+
+async function trial() {
+  try {
+    const j = await (await fetch('/api/trial', { credentials: 'same-origin' })).json();
+    if (!j.success) return;
+    const c = $('trial');
+    if (j.expired) {
+      c.classList.add('show', 'exp');
+      $('tt').textContent = '60-Day Retention Window Completed';
+      $('tx').textContent = 'Financial records past 60 days have been deleted automatically.';
+      $('tb').textContent = 'View Settings';
+      $('vDaysLeft').textContent = '0 days left in 60-day window';
+    } else {
+      const d = +j.days_remaining || 0;
+      $('vDaysLeft').textContent = `${d} day${d === 1 ? '' : 's'} left in 60-day window`;
+      if (d <= 10) {
+        c.classList.add('show', d <= 1 ? 'exp' : 'warn');
+        $('tt').textContent = `${d} day${d === 1 ? '' : 's'} left before 60-day auto-expiry`;
+        $('tx').textContent = 'Print or save your reports in Reports before your data expires.';
+        $('tb').textContent = 'Open Reports';
+        $('tb').href = '/reports';
+      }
+    }
+  } catch (e) {}
+}
+
+async function submitQuickLine(rawText) {
+  if (!window.SpendWiseQuick) return;
+  const parsed = window.SpendWiseQuick.parseSmartLine(rawText, 'auto');
+  if (!parsed || !parsed.amount) {
+    if (window.showToast) window.showToast('Include an amount, e.g. "250 chai" or "Salary 45000 bank".', 'error');
+    $('dashQuickInput').focus();
+    return;
+  }
+  const btn = $('dashQuickSubmit');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  const endpoint = parsed.kind === 'income' ? '/api/income' : '/api/expenses';
+  const payload = parsed.kind === 'income'
+    ? { source: parsed.name, amount: parsed.amount, category: parsed.category, income_date: parsed.date, account: parsed.method, recurring: parsed.recurring, frequency: parsed.recurring ? parsed.frequency : null, notes: '' }
+    : { description: parsed.name, amount: parsed.amount, category: parsed.category, expense_date: parsed.date, payment_method: parsed.method, recurring: parsed.recurring, frequency: parsed.recurring ? parsed.frequency : null, notes: '' };
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.success) throw new Error(out.message || 'Could not save entry');
+    $('dashQuickInput').value = '';
+    if (window.showToast) window.showToast(`Added: ${parsed.name} (${money(parsed.amount)})`, 'success');
+    window.dispatchEvent(new CustomEvent('spendwise-data-changed', { detail: { kind: parsed.kind } }));
+  } catch (err) {
+    if (window.showToast) window.showToast(err.message || 'Could not save entry', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Add Entry';
+  }
+}
+
+$('dashQuickSubmit')?.addEventListener('click', () => submitQuickLine($('dashQuickInput').value));
+$('dashQuickInput')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    submitQuickLine($('dashQuickInput').value);
+  }
+});
+$('dashQuickChips')?.addEventListener('click', e => {
+  const chip = e.target.closest('[data-quick]');
+  if (!chip) return;
+  $('dashQuickInput').value = chip.getAttribute('data-quick');
+  $('dashQuickInput').focus();
+});
+
+window.addEventListener('spendwise-theme-change', () => draw(data));
+window.addEventListener('spendwise-currency-change', () => render(data));
+window.addEventListener('spendwise-data-changed', () => {
+  highlightNextTx = true;
+  load();
+  if (window.refreshNotifications) window.refreshNotifications();
+});
+
+load();
+</script>
+<script src="/static/js/ui.js"></script>
+<script src="/static/js/quick_entry.js"></script>
+<script>
+if (window.SpendWiseQuick) {
+  window.SpendWiseQuick.renderDueBanner('.wrap');
+}
+</script>
+</body>
+</html>
