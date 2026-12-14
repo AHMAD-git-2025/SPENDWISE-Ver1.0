@@ -35,10 +35,10 @@
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; margin-bottom: 28px; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px 20px; }
 .stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.stat-lbl { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.stat-lbl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .stat-ic { color: var(--muted); }
 .stat-val { font-family: var(--font-heading); font-size: 23px; font-weight: 700; margin-bottom: 2px; }
-.stat-sub { font-size: 12px; color: var(--muted); }
+.stat-sub { font-size: 12.5px; color: var(--muted); }
 
 .grid { display: grid; grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.4fr); gap: 26px; align-items: start; }
 .card { margin-bottom: 26px; overflow: hidden; }
@@ -213,36 +213,39 @@
         </div>
 
         <div class="form-body">
-          <form id="goalForm">
+          <form id="goalForm" novalidate>
 
-            <div class="field">
+            <div class="field" id="goalNameField">
               <label for="goalName">Goal Name</label>
               <input type="text" id="goalName" placeholder="e.g. Emergency Fund, New Laptop" required>
+              <span class="field-error" id="goalNameError" role="alert"></span>
             </div>
 
             <div class="form-row">
-              <div class="field">
+              <div class="field" id="goalTargetField">
                 <label for="targetAmount">Target Amount (₹)</label>
-                <input type="number" id="targetAmount" min="1" step="0.01" placeholder="₹50,000" required>
+                <input type="number" id="targetAmount" min="1" step="0.01" placeholder="50000" required>
+                <span class="field-error" id="goalTargetError" role="alert"></span>
               </div>
 
               <div class="field">
                 <label for="savedAmount">Initial Saved (₹)</label>
-                <input type="number" id="savedAmount" min="0" step="0.01" value="0" placeholder="₹0">
+                <input type="number" id="savedAmount" min="0" step="0.01" value="0" placeholder="0">
               </div>
             </div>
 
             <div class="form-row">
-              <div class="field">
+              <div class="field" id="goalDeadlineField">
                 <label for="deadline">Target Date</label>
                 <input type="date" id="deadline" min="{{ policy_min_date }}" max="{{ policy_max_date }}">
-                <span class="field-hint" id="goalDeadlineHint" style="font-size:11px;color:var(--teal);display:block;margin-top:4px;font-weight:600;">
+                <span class="field-hint" id="goalDeadlineHint">
                   {% if policy_min_date and policy_max_date %}
-                    60-Day Policy: Deadline must be between {{ policy_min_date }} and {{ policy_max_date }}
+                    60-day window: {{ policy_min_date }} to {{ policy_max_date }}
                   {% else %}
-                    60-Day Policy: Deadline must be between account creation and expiration
+                    60-day window from account creation
                   {% endif %}
                 </span>
+                <span class="field-error" id="goalDeadlineError" role="alert"></span>
               </div>
 
               <div class="field">
@@ -299,7 +302,6 @@
 </main>
 </div>
 
-<script src="/static/js/ui.js"></script>
 <script>
 const API_URL = "/api/goals";
 let goals = [];
@@ -389,7 +391,7 @@ function renderGoals(){
               <div class="goal-subline">${escapeHTML(goal.category || "Savings")} · ${formatDate(goal.deadline)}</div>
             </div>
           </div>
-          ${isDone ? '<span class="badge" style="background:rgba(16,185,129,.14); color:var(--green); font-size:11px; padding:3px 7px; border-radius:6px; font-weight:700;">Completed!</span>' : ''}
+          ${isDone ? '<span class="badge" style="background:var(--green-bg); color:var(--green); font-size:12px; padding:3px 8px; border-radius:6px; font-weight:700;">Completed!</span>' : ''}
         </div>
 
         <div class="goal-figures">
@@ -403,16 +405,16 @@ function renderGoals(){
 
         <div class="goal-meta">
           <span>${isDone ? 'Goal reached!' : formatCurrency(remaining) + ' remaining'}</span>
-          <span style="font-weight:700; color:${isDone ? 'var(--green)' : 'var(--teal)'};">${Math.round(pct)}%</span>
+          <span style="font-weight:700; color:${isDone ? 'var(--green)' : 'var(--primary)'};">${Math.round(pct)}%</span>
         </div>
 
         <div class="goal-actions">
-          <button class="btn btn-secondary" onclick="openSavingsModal(${goal.id}, '${escapeHTML(goal.name)}', ${target}, ${saved})" style="padding:8px 10px; font-size:12px;">
-            <svg class="ic"><use href="#i-plus" /></svg>
+          <button type="button" class="btn btn-secondary" onclick="openSavingsModal(${goal.id}, '${escapeHTML(goal.name)}', ${target}, ${saved})" style="padding:8px 10px; font-size:12.5px;">
+            <svg class="ic" aria-hidden="true"><use href="#i-plus" /></svg>
             <span>Add Savings</span>
           </button>
-          <button class="btn" onclick="handleDeleteGoal(${goal.id}, '${escapeHTML(goal.name)}')" style="background:rgba(239,68,68,.12); color:#ef4444; border:0; padding:8px 10px; font-size:12px;">
-            <svg class="ic"><use href="#i-trash" /></svg>
+          <button type="button" class="sw-icon-act del" style="width:38px;height:38px;flex:none;" onclick="handleDeleteGoal(${goal.id}, '${escapeHTML(goal.name)}')" title="Delete goal ${escapeHTML(goal.name)}" aria-label="Delete goal ${escapeHTML(goal.name)}">
+            <svg class="ic" aria-hidden="true"><use href="#i-trash" /></svg>
           </button>
         </div>
       </div>
@@ -521,9 +523,24 @@ async function handleDeleteGoal(id, name){
   }
 }
 
+function setGoalErr(fieldId, errId, text){
+  const f = document.getElementById(fieldId);
+  const e = document.getElementById(errId);
+  if(f) f.classList.toggle("has-error", Boolean(text));
+  if(e){ e.textContent = text || ""; e.classList.toggle("show", Boolean(text)); }
+}
+
+document.getElementById("goalName")?.addEventListener("input", () => setGoalErr("goalNameField", "goalNameError", ""));
+document.getElementById("targetAmount")?.addEventListener("input", () => setGoalErr("goalTargetField", "goalTargetError", ""));
+document.getElementById("deadline")?.addEventListener("change", () => setGoalErr("goalDeadlineField", "goalDeadlineError", ""));
+
 // Create Goal Form
 document.getElementById("goalForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
+  setGoalErr("goalNameField", "goalNameError", "");
+  setGoalErr("goalTargetField", "goalTargetError", "");
+  setGoalErr("goalDeadlineField", "goalDeadlineError", "");
+
   const saveBtn = document.getElementById("saveGoalBtn");
   const payload = {
     name: document.getElementById("goalName").value.trim(),
@@ -534,9 +551,14 @@ document.getElementById("goalForm")?.addEventListener("submit", async (e) => {
     notes: document.getElementById("notes").value.trim()
   };
 
-  if(!payload.name || !payload.target_amount || payload.target_amount <= 0){
-    window.showToast("Please provide a valid goal name and target amount.", "error");
-    return;
+  let firstFocus = null;
+  if(!payload.name){
+    setGoalErr("goalNameField", "goalNameError", "Enter a goal name");
+    firstFocus = firstFocus || document.getElementById("goalName");
+  }
+  if(!payload.target_amount || payload.target_amount <= 0){
+    setGoalErr("goalTargetField", "goalTargetError", "Enter a target amount greater than 0");
+    firstFocus = firstFocus || document.getElementById("targetAmount");
   }
 
   const deadlineEl = document.getElementById("deadline");
@@ -544,13 +566,13 @@ document.getElementById("goalForm")?.addEventListener("submit", async (e) => {
   const maxD = (deadlineEl && deadlineEl.max) || (window.SpendWisePolicy && window.SpendWisePolicy.data ? window.SpendWisePolicy.data.maxDate : "");
 
   if (payload.deadline && ((minD && payload.deadline < minD) || (maxD && payload.deadline > maxD))) {
-    const errMsg = `Target date must be between ${minD || 'account creation'} and ${maxD || '60-day limit'} according to the 60-day policy.`;
-    if(window.showToast) window.showToast(errMsg, "error");
-    if(deadlineEl){
-      if(minD && payload.deadline < minD) deadlineEl.value = minD;
-      if(maxD && payload.deadline > maxD) deadlineEl.value = maxD;
-      deadlineEl.focus();
-    }
+    const errMsg = `Target date must be between ${minD || 'account creation'} and ${maxD || '60-day limit'}.`;
+    setGoalErr("goalDeadlineField", "goalDeadlineError", errMsg);
+    firstFocus = firstFocus || deadlineEl;
+  }
+
+  if(firstFocus){
+    firstFocus.focus();
     return;
   }
 
@@ -568,12 +590,10 @@ document.getElementById("goalForm")?.addEventListener("submit", async (e) => {
     if(!res.ok) throw new Error(data.message || "Could not save goal");
 
     window.showToast(data.message || "Goal created successfully!", "success");
-    if(window.spendwiseConfetti){
-      window.spendwiseConfetti();
-    }
     document.getElementById("goalForm").reset();
     document.getElementById("savedAmount").value = 0;
     await loadGoals();
+    document.getElementById("goalName")?.focus();
   } catch(err){
     console.error(err);
     window.showToast(err.message || "Could not create goal", "error");
@@ -584,7 +604,7 @@ document.getElementById("goalForm")?.addEventListener("submit", async (e) => {
 });
 
 function focusGoalForm(){
-  document.getElementById("goalFormCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  document.getElementById("goalFormCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
   document.getElementById("goalName")?.focus();
 }
 

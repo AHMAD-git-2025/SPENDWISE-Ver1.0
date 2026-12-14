@@ -36,15 +36,15 @@
 .filter-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 28px; }
 .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) auto; gap: 14px; align-items: flex-end; }
 .filter-field { display: flex; flex-direction: column; }
-.filter-field label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
+.filter-field label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; margin-bottom: 28px; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px 20px; }
 .stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.stat-lbl { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.stat-lbl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .stat-ic { color: var(--muted); }
 .stat-val { font-family: var(--font-heading); font-size: 23px; font-weight: 700; margin-bottom: 2px; }
-.stat-sub { font-size: 12px; color: var(--muted); }
+.stat-sub { font-size: 12.5px; color: var(--muted); }
 
 .chart-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 26px; margin-bottom: 28px; }
 .card { overflow: hidden; }
@@ -63,11 +63,11 @@
 .cat-amt { font-weight: 700; font-variant-numeric: tabular-nums; }
 .cat-bar { height: 7px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
 .cat-fill { height: 100%; background: var(--primary); }
-.cat-bot { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.cat-bot { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
 
 .table-card { margin-bottom: 28px; }
-.badge-income { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 11.5px; font-weight: 700; background: var(--green-bg); color: var(--green); }
-.badge-expense { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 11.5px; font-weight: 700; background: var(--red-bg); color: var(--red); }
+.badge-income { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 700; background: var(--green-bg); color: var(--green); }
+.badge-expense { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 700; background: var(--red-bg); color: var(--red); }
 
 @media (max-width: 1024px) { .chart-grid { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .filter-grid { grid-template-columns: 1fr 1fr; } }
@@ -139,12 +139,16 @@
       </div>
 
       <div class="report-actions">
-        <button class="btn btn-secondary" id="printBtn">
-          <svg class="ic"><use href="#i-printer" /></svg>
+        <button type="button" class="btn btn-secondary" id="exportReportCsvBtn">
+          <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>
+          <span>Export CSV</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="printBtn">
+          <svg class="ic" aria-hidden="true"><use href="#i-printer" /></svg>
           <span>Print Report</span>
         </button>
-        <button class="btn btn-primary" id="refreshBtn">
-          <svg class="ic"><use href="#i-refresh" /></svg>
+        <button type="button" class="btn btn-primary" id="refreshBtn">
+          <svg class="ic" aria-hidden="true"><use href="#i-refresh" /></svg>
           <span>Refresh</span>
         </button>
       </div>
@@ -158,16 +162,19 @@
           <label for="period">Timeframe</label>
           <select id="period">
             <option value="this-month" selected>This Month</option>
+            <option value="last-30">Last 30 Days</option>
+            <option value="last-90">Last 90 Days</option>
             <option value="last-month">Last Month</option>
             <option value="this-year">This Year</option>
             <option value="all-time">All Time</option>
+            <option value="custom">Custom Range</option>
           </select>
         </div>
 
         <div class="filter-field">
           <label for="fromDate">From Date</label>
           <input type="date" id="fromDate" min="{{ policy_min_date }}" max="{{ policy_max_date }}">
-          <span class="field-hint" id="reportsFromHint" style="font-size:11px;color:var(--muted);display:block;margin-top:2px;">
+          <span class="field-hint" id="reportsFromHint">
             {% if policy_min_date %}Min: {{ policy_min_date }}{% else %}Account creation min{% endif %}
           </span>
         </div>
@@ -175,7 +182,7 @@
         <div class="filter-field">
           <label for="toDate">To Date</label>
           <input type="date" id="toDate" min="{{ policy_min_date }}" max="{{ policy_max_date }}">
-          <span class="field-hint" id="reportsToHint" style="font-size:11px;color:var(--muted);display:block;margin-top:2px;">
+          <span class="field-hint" id="reportsToHint">
             {% if policy_max_date %}Max: {{ policy_max_date }}{% else %}60-day limit max{% endif %}
           </span>
         </div>
@@ -281,15 +288,15 @@
         </div>
       </div>
 
-      <div class="table-wrap">
+      <div class="table-wrap sw-mobile-cards">
         <table>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Description / Source</th>
-              <th>Type</th>
-              <th>Category</th>
-              <th style="text-align:right;">Amount</th>
+              <th scope="col">Date</th>
+              <th scope="col">Description / Source</th>
+              <th scope="col">Type</th>
+              <th scope="col">Category</th>
+              <th scope="col" class="num-col">Amount</th>
             </tr>
           </thead>
           <tbody id="transactionTable">
@@ -307,7 +314,6 @@
 </main>
 </div>
 
-<script src="/static/js/ui.js"></script>
 <script>
 const REPORT_API = "/api/reports";
 let reportData = { income: [], expenses: [] };
@@ -613,12 +619,12 @@ function renderTransactions(){
     const isInc = x.type === "Income";
     return `
       <tr>
-        <td>${formatDate(x.date)}</td>
-        <td><strong>${escapeHTML(x.desc)}</strong></td>
-        <td><span class="${isInc ? 'badge-income' : 'badge-expense'}">${x.type}</span></td>
-        <td>${escapeHTML(x.category)}</td>
-        <td style="text-align:right; font-weight:700; color:${isInc ? 'var(--teal)' : 'var(--red)'};">
-          ${isInc ? '+' : '-'}${formatCurrency(x.amount)}
+        <td class="sw-date-cell" data-label="Date">${formatDate(x.date)}</td>
+        <td data-label="Description"><strong>${escapeHTML(x.desc)}</strong></td>
+        <td data-label="Type"><span class="${isInc ? 'badge-income' : 'badge-expense'}">${x.type}</span></td>
+        <td data-label="Category">${escapeHTML(x.category)}</td>
+        <td class="num-col ${isInc ? 'amt-in' : 'amt-out'}" data-label="Amount">
+          ${isInc ? '+' : '−'}${formatCurrency(x.amount)}
         </td>
       </tr>
     `;
@@ -679,12 +685,20 @@ function applyPeriod(period){
   if(period === "this-month"){
     fDate = new Date(now.getFullYear(), now.getMonth(), 1);
     tDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  } else if(period === "last-30"){
+    fDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+    tDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  } else if(period === "last-90"){
+    fDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 89);
+    tDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   } else if(period === "last-month"){
     fDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     tDate = new Date(now.getFullYear(), now.getMonth(), 0);
   } else if(period === "this-year"){
     fDate = new Date(now.getFullYear(), 0, 1);
     tDate = new Date(now.getFullYear(), 11, 31);
+  } else if(period === "custom"){
+    return;
   } else {
     // "all-time" -> Strictly 60-day policy window
     if(window.SpendWisePolicy && window.SpendWisePolicy.data){
@@ -754,6 +768,37 @@ document.getElementById("refreshBtn")?.addEventListener("click", async () => {
   window.showToast("Report data updated.", "success");
 });
 document.getElementById("printBtn")?.addEventListener("click", () => window.print());
+document.getElementById("exportReportCsvBtn")?.addEventListener("click", () => {
+  const typeFilter = document.getElementById("reportType").value;
+  const inc = (typeFilter === "expenses" ? [] : getFilteredIncome()).map(x => ({
+    date: String(x.income_date || x.date || "").slice(0, 10),
+    desc: x.source || "Income",
+    type: "Income",
+    category: x.category || "Other",
+    amount: Number(x.amount || 0).toFixed(2)
+  }));
+  const exp = (typeFilter === "income" ? [] : getFilteredExpenses()).map(x => ({
+    date: String(x.expense_date || x.date || "").slice(0, 10),
+    desc: x.description || "Expense",
+    type: "Expense",
+    category: x.category || "Other",
+    amount: Number(x.amount || 0).toFixed(2)
+  }));
+  const all = [...inc, ...exp].sort((a, b) => b.date.localeCompare(a.date));
+  if(!all.length){
+    window.showToast("No transactions to export in selected range.", "warning");
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  if(window.SpendWiseExportCSV){
+    window.SpendWiseExportCSV(
+      `spendwise-report-${today}.csv`,
+      ["Date", "Description / Source", "Type", "Category", "Amount"],
+      all.map(r => [r.date, r.desc, r.type, r.category, r.amount])
+    );
+    window.showToast(`Exported ${all.length} transactions to CSV.`, "success");
+  }
+});
 
 document.getElementById("fromDate")?.addEventListener("change", function(){
   if(window.SpendWisePolicy){

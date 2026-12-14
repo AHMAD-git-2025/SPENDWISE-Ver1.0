@@ -25,19 +25,19 @@
 <script src="/static/js/ui.js"></script>
 <script src="/static/js/quick_entry.js"></script>
 <style>
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 28px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px; }
 .stat-card { padding: 18px 20px; }
-.stat-label { font-size: 11.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.stat-label { font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
 .stat-value { font-family: var(--font-heading); font-size: 23px; font-weight: 700; margin: 4px 0 2px; }
-.stat-sub { font-size: 12px; color: var(--muted); }
+.stat-sub { font-size: 12.5px; color: var(--muted); }
 
-.grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.9fr); gap: 26px; align-items: start; margin-bottom: 28px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.9fr); gap: 24px; align-items: start; margin-bottom: 24px; }
 .card { padding: 20px; min-width: 0; }
-.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .card-head h2 { font-size: 18px; margin: 0; }
-.card-head p { font-size: 12.5px; color: var(--muted); margin: 3px 0 0; }
+.card-head p { font-size: 13px; color: var(--muted); margin: 3px 0 0; }
 
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
 .field { display: flex; flex-direction: column; min-width: 0; }
 .field.full { grid-column: 1 / -1; }
 .amount-wrap { position: relative; }
@@ -51,25 +51,9 @@
 }
 .amount-wrap input { padding-left: 28px; }
 
-.check-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  cursor: pointer;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--ink);
-  margin: 0;
-}
-.check-row input { width: 16px; height: 16px; accent-color: var(--primary); }
 .frequency { display: none; }
 .frequency.show { display: flex; }
-
-.form-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.form-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 
 .side-stack { display: flex; flex-direction: column; gap: 24px; }
 .breakdown-row { margin-bottom: 12px; }
@@ -78,21 +62,6 @@
 .breakdown-label span:last-child { font-variant-numeric: tabular-nums; color: var(--muted); }
 .bar-track { height: 7px; border-radius: 2px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
 .bar-fill { height: 100%; background: var(--red); }
-
-.row-act-btn {
-  padding: 5px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.row-act-btn:hover { background: var(--surface-2); border-color: var(--muted); }
-.row-act-btn.del { color: var(--red); }
-.row-act-btn.del:hover { background: var(--red-bg); border-color: var(--red); }
 
 @media (max-width: 1050px) {
   .grid { grid-template-columns: 1fr; }
@@ -171,22 +140,37 @@
           </div>
         </div>
 
-        <form id="expenseForm">
+        <form id="expenseForm" novalidate>
           <div class="form-grid">
-            <div class="field">
+            <div class="field full" id="descriptionField">
               <label for="description">Expense name *</label>
               <input id="description" name="description" type="text" placeholder="e.g. Grocery shopping" required maxlength="150">
+              <span class="field-error" id="descriptionError" role="alert"></span>
             </div>
 
-            <div class="field">
+            <div class="field" id="amountField">
               <label for="amount">Amount *</label>
               <div class="amount-wrap">
                 <span class="currency">₹</span>
                 <input id="amount" name="amount" type="number" placeholder="0.00" min="0.01" step="0.01" required>
               </div>
+              <span class="field-error" id="amountError" role="alert"></span>
             </div>
 
-            <div class="field">
+            <div class="field" id="dateField">
+              <label for="expense_date">Expense date *</label>
+              <input id="expense_date" name="expense_date" type="date" min="{{ policy_min_date }}" max="{{ policy_max_date }}" required>
+              <span class="field-hint" id="expenseDateHint">
+                {% if policy_min_date and policy_max_date %}
+                  60-day window: {{ policy_min_date }} to {{ policy_max_date }}
+                {% else %}
+                  60-day window from account creation
+                {% endif %}
+              </span>
+              <span class="field-error" id="dateError" role="alert"></span>
+            </div>
+
+            <div class="field" id="categoryField">
               <label for="category">Category *</label>
               <select id="category" name="category" required>
                 <option value="">Select category</option>
@@ -201,25 +185,14 @@
                 <option value="Rent">Rent</option>
                 <option value="Other">Other</option>
               </select>
+              <span class="field-error" id="categoryError" role="alert"></span>
             </div>
 
-            <div class="field">
-              <label for="expense_date">Expense date *</label>
-              <input id="expense_date" name="expense_date" type="date" min="{{ policy_min_date }}" max="{{ policy_max_date }}" required>
-              <span class="field-hint" id="expenseDateHint">
-                {% if policy_min_date and policy_max_date %}
-                  60-day rule: dates allowed from {{ policy_min_date }} to {{ policy_max_date }}
-                {% else %}
-                  60-day rule: dates allowed within 60 days of account creation
-                {% endif %}
-              </span>
-            </div>
-
-            <div class="field">
+            <div class="field" id="methodField">
               <label for="payment_method">Payment method</label>
               <select id="payment_method" name="payment_method">
-                <option value="Cash">Cash</option>
                 <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
                 <option value="Debit Card">Debit Card</option>
                 <option value="Credit Card">Credit Card</option>
                 <option value="Bank Transfer">Bank Transfer</option>
@@ -227,7 +200,7 @@
               </select>
             </div>
 
-            <div class="field">
+            <div class="field full">
               <label>Recurring entry</label>
               <label class="check-row">
                 <input type="checkbox" id="recurring" name="recurring">
@@ -238,15 +211,15 @@
             <div class="field frequency" id="frequencyField">
               <label for="frequency">Frequency</label>
               <select id="frequency" name="frequency">
-                <option value="Daily">Daily</option>
-                <option value="Weekly">Weekly</option>
                 <option value="Monthly">Monthly</option>
+                <option value="Weekly">Weekly</option>
+                <option value="Daily">Daily</option>
                 <option value="Yearly">Yearly</option>
               </select>
             </div>
 
             <div class="field full">
-              <label for="notes">Notes</label>
+              <label for="notes">Notes (optional)</label>
               <textarea id="notes" name="notes" placeholder="Optional note about this entry..."></textarea>
             </div>
           </div>
@@ -272,16 +245,27 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head" style="flex-wrap:wrap;">
+    <div class="card" id="expenseLedgerCard">
+      <div class="card-head" style="flex-wrap:wrap;margin-bottom:12px;">
         <div>
           <h2>Expense Ledger</h2>
-          <p>Your recorded spending entries</p>
+          <p id="expenseCountBadge">Your recorded spending entries</p>
         </div>
         <div class="sw-filter-tools">
-          <input type="search" class="sw-filter-input" id="expenseSearch" placeholder="Search entry or note..." aria-label="Search expenses">
-          <input type="month" class="sw-filter-input" id="expenseMonthFilter" aria-label="Filter by month" style="min-width:135px;">
-          <select class="sw-filter-input" id="categoryFilter" aria-label="Filter by category">
+          <label for="expenseSearch" class="sw-sr-select">Search expenses</label>
+          <input type="search" class="sw-filter-input" id="expenseSearch" placeholder="Search entry or note...">
+
+          <label for="expenseDateRange" class="sw-sr-select">Filter by date range</label>
+          <select class="sw-filter-input" id="expenseDateRange" style="min-width:130px;">
+            <option value="all">All dates</option>
+            <option value="this-month">This month</option>
+            <option value="last-30">Last 30 days</option>
+            <option value="last-90">Last 90 days</option>
+            <option value="custom">Custom range</option>
+          </select>
+
+          <label for="categoryFilter" class="sw-sr-select">Filter by category</label>
+          <select class="sw-filter-input" id="categoryFilter">
             <option value="all">All categories</option>
             <option value="Food">Food &amp; Dining</option>
             <option value="Transport">Transport</option>
@@ -294,14 +278,48 @@
             <option value="Rent">Rent</option>
             <option value="Other">Other</option>
           </select>
+
+          <button type="button" class="sw-export-btn" id="exportExpensesCsvBtn" title="Export filtered entries as CSV">
+            <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>
+            <span>Export CSV</span>
+          </button>
         </div>
       </div>
+
+      <div class="sw-ledger-summary" aria-label="Monthly expense summary">
+        <div class="sw-ls-item">
+          <span class="sw-ls-label">This month</span>
+          <span class="sw-ls-val amt-out" id="ledgerMonthTotal">₹0.00</span>
+        </div>
+        <div class="sw-ls-item">
+          <span class="sw-ls-label">vs Last month</span>
+          <span class="sw-ls-val" id="ledgerMonthDelta">₹0.00</span>
+          <span class="sw-ls-sub flat" id="ledgerMonthPct">No prior month data</span>
+        </div>
+        <div class="sw-ls-item">
+          <span class="sw-ls-label">Entries</span>
+          <span class="sw-ls-val" id="ledgerEntryCount">0</span>
+          <span class="sw-ls-sub flat" id="ledgerFilteredNote">All recorded</span>
+        </div>
+      </div>
+
+      <div class="sw-custom-range" id="expenseCustomRange">
+        <label for="expenseFromDate">From</label>
+        <input type="date" id="expenseFromDate" data-no-policy="true">
+        <label for="expenseToDate">To</label>
+        <input type="date" id="expenseToDate" data-no-policy="true">
+        <button type="button" class="sw-mini-chip sw-chip-clear" id="expenseClearDatesBtn">Reset</button>
+      </div>
+
       <div id="expenseList">
         <div class="empty">Loading expenses...</div>
       </div>
       <div class="sw-list-foot" id="expenseListFoot" style="display:none;">
         <span id="expenseShowingText"></span>
-        <button type="button" class="sw-mini-chip" id="expenseShowAllBtn">Show all</button>
+        <div class="sw-page-btns">
+          <button type="button" class="sw-mini-chip" id="expenseLoadMoreBtn">Load 15 more</button>
+          <button type="button" class="sw-mini-chip" id="expenseShowAllBtn">Show all</button>
+        </div>
       </div>
     </div>
   </section>
@@ -310,9 +328,12 @@
 
 <script>
 const API_URL = "/api/expenses";
+const PAGE_STEP = 15;
 let expenses = [];
+let visibleLimit = PAGE_STEP;
 let showAllExpenses = false;
 let editingId = null;
+let sortState = { key: "date", dir: "desc" };
 
 const recurring = document.getElementById("recurring");
 const frequencyField = document.getElementById("frequencyField");
@@ -335,6 +356,23 @@ function showMessage(text, type){
   message.textContent = text;
   message.className = "message show " + type;
   setTimeout(() => message.classList.remove("show"), 5000);
+}
+
+function setFieldError(fieldId, errorId, text){
+  const field = document.getElementById(fieldId);
+  const err = document.getElementById(errorId);
+  if (field) field.classList.toggle("has-error", Boolean(text));
+  if (err) {
+    err.textContent = text || "";
+    err.classList.toggle("show", Boolean(text));
+  }
+}
+
+function clearAllFieldErrors(){
+  setFieldError("descriptionField", "descriptionError", "");
+  setFieldError("amountField", "amountError", "");
+  setFieldError("categoryField", "categoryError", "");
+  setFieldError("dateField", "dateError", "");
 }
 
 function escapeHTML(value){
@@ -443,62 +481,192 @@ function renderBreakdown(){
   }
 }
 
-function renderExpenses(){
-  const list = document.getElementById("expenseList");
-  const foot = document.getElementById("expenseListFoot");
-  const showingText = document.getElementById("expenseShowingText");
-  const showAllBtn = document.getElementById("expenseShowAllBtn");
+function getFilteredSortedExpenses(){
   const filter = document.getElementById("categoryFilter").value;
   const q = (document.getElementById("expenseSearch")?.value || "").trim().toLowerCase();
-  const monthFilter = document.getElementById("expenseMonthFilter")?.value || "";
+  const rangePreset = document.getElementById("expenseDateRange")?.value || "all";
+  const fromVal = document.getElementById("expenseFromDate")?.value || "";
+  const toVal = document.getElementById("expenseToDate")?.value || "";
+  const bounds = window.SpendWiseDateRange
+    ? window.SpendWiseDateRange.getBounds(rangePreset, fromVal, toVal)
+    : { from: "", to: "" };
 
-  let filtered = expenses.filter(i => {
+  const filtered = expenses.filter(i => {
     if(filter !== "all" && getExpenseCategory(i) !== filter) return false;
-    const dt = String(getExpenseDate(i) || "");
-    if(monthFilter && !dt.startsWith(monthFilter)) return false;
+    const dt = String(getExpenseDate(i) || "").slice(0, 10);
+    if(rangePreset !== "all" && window.SpendWiseDateRange && !window.SpendWiseDateRange.matches(dt, bounds)) return false;
     if(q){
       const hay = `${getExpenseDescription(i)} ${getExpenseCategory(i)} ${i.notes || ""} ${i.payment_method || ""}`.toLowerCase();
       if(!hay.includes(q)) return false;
     }
     return true;
   });
-  filtered = [...filtered].sort((a,b) => new Date(getExpenseDate(b)) - new Date(getExpenseDate(a)));
 
-  if(!filtered.length){
+  const dir = sortState.dir === "asc" ? 1 : -1;
+  filtered.sort((a, b) => {
+    if(sortState.key === "amount"){
+      return (getExpenseAmount(a) - getExpenseAmount(b)) * dir;
+    }
+    if(sortState.key === "description"){
+      return getExpenseDescription(a).localeCompare(getExpenseDescription(b)) * dir;
+    }
+    if(sortState.key === "category"){
+      return getExpenseCategory(a).localeCompare(getExpenseCategory(b)) * dir;
+    }
+    if(sortState.key === "method"){
+      return String(a.payment_method || "").localeCompare(String(b.payment_method || "")) * dir;
+    }
+    const da = String(getExpenseDate(a) || "");
+    const db = String(getExpenseDate(b) || "");
+    if(da !== db) return da.localeCompare(db) * dir;
+    return ((Number(a.id || 0)) - (Number(b.id || 0))) * dir;
+  });
+
+  return filtered;
+}
+
+function updateSummaryStrip(filteredCount){
+  const now = new Date();
+  const curY = now.getFullYear();
+  const curM = now.getMonth();
+  const prevDate = new Date(curY, curM - 1, 1);
+  const prevY = prevDate.getFullYear();
+  const prevM = prevDate.getMonth();
+
+  let thisMonthTotal = 0;
+  let lastMonthTotal = 0;
+  expenses.forEach(item => {
+    const raw = String(getExpenseDate(item) || "").slice(0, 10);
+    if(!raw) return;
+    const d = new Date(raw + "T00:00:00");
+    if(isNaN(d)) return;
+    const amt = getExpenseAmount(item);
+    if(d.getFullYear() === curY && d.getMonth() === curM) thisMonthTotal += amt;
+    else if(d.getFullYear() === prevY && d.getMonth() === prevM) lastMonthTotal += amt;
+  });
+
+  const delta = thisMonthTotal - lastMonthTotal;
+  const deltaEl = document.getElementById("ledgerMonthDelta");
+  const pctEl = document.getElementById("ledgerMonthPct");
+  document.getElementById("ledgerMonthTotal").textContent = formatCurrency(thisMonthTotal);
+
+  if(lastMonthTotal <= 0 && thisMonthTotal <= 0){
+    deltaEl.textContent = formatCurrency(0);
+    pctEl.textContent = "No entries yet";
+    pctEl.className = "sw-ls-sub flat";
+  } else if(lastMonthTotal <= 0){
+    deltaEl.textContent = `+${formatCurrency(thisMonthTotal)}`;
+    pctEl.textContent = "Started this month";
+    pctEl.className = "sw-ls-sub flat";
+  } else {
+    const pct = (delta / lastMonthTotal) * 100;
+    const sign = delta >= 0 ? "+" : "−";
+    deltaEl.textContent = `${sign}${formatCurrency(Math.abs(delta))}`;
+    pctEl.textContent = `${delta >= 0 ? "▲" : "▼"} ${sign}${Math.abs(pct).toFixed(1)}% vs last month`;
+    // Lower spending vs last month is favorable (up/green); higher is down/red
+    pctEl.className = `sw-ls-sub ${delta < 0 ? "up" : delta > 0 ? "down" : "flat"}`;
+  }
+
+  document.getElementById("ledgerEntryCount").textContent = String(filteredCount);
+  document.getElementById("ledgerFilteredNote").textContent =
+    filteredCount === expenses.length ? "All recorded" : `of ${expenses.length} total`;
+}
+
+function resetExpenseFilters(){
+  const s = document.getElementById("expenseSearch");
+  const c = document.getElementById("categoryFilter");
+  const r = document.getElementById("expenseDateRange");
+  const f = document.getElementById("expenseFromDate");
+  const t = document.getElementById("expenseToDate");
+  if(s) s.value = "";
+  if(c) c.value = "all";
+  if(r) r.value = "all";
+  if(f) f.value = "";
+  if(t) t.value = "";
+  document.getElementById("expenseCustomRange")?.classList.remove("show");
+  visibleLimit = PAGE_STEP;
+  showAllExpenses = false;
+  renderExpenses();
+}
+
+function sortHeaderHtml(key, label, isNum){
+  const active = sortState.key === key;
+  const arrow = active ? (sortState.dir === "asc" ? "▲" : "▼") : "↕";
+  const ariaSort = active ? (sortState.dir === "asc" ? "ascending" : "descending") : "none";
+  return `<th scope="col" class="${isNum ? "num-col" : ""}" aria-sort="${ariaSort}">
+    <button type="button" class="sw-sort-btn ${active ? "active" : ""}" data-sort-key="${key}">
+      <span>${label}</span>
+      <span class="sw-sort-ind" aria-hidden="true">${arrow}</span>
+    </button>
+  </th>`;
+}
+
+function renderExpenses(){
+  const list = document.getElementById("expenseList");
+  const foot = document.getElementById("expenseListFoot");
+  const countBadge = document.getElementById("expenseCountBadge");
+  const showingText = document.getElementById("expenseShowingText");
+  const loadMoreBtn = document.getElementById("expenseLoadMoreBtn");
+  const showAllBtn = document.getElementById("expenseShowAllBtn");
+
+  if(!expenses.length){
+    updateSummaryStrip(0);
+    if(countBadge) countBadge.textContent = "0 entries";
     list.innerHTML = `
       <div class="empty-state">
-        <h4>No expenses this month</h4>
-        <p>Type '250 chai' in Quick-Add above or import a CSV.</p>
+        <h4>No expenses recorded yet</h4>
+        <p>Type '250 chai today' in Quick-Add above or import a CSV.</p>
       </div>`;
     if(foot) foot.style.display = "none";
     return;
   }
 
-  const visible = showAllExpenses ? filtered : filtered.slice(0, 15);
+  const filtered = getFilteredSortedExpenses();
+  updateSummaryStrip(filtered.length);
+  if(countBadge) countBadge.textContent = `${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`;
+
+  if(!filtered.length){
+    list.innerHTML = `
+      <div class="empty-state">
+        <h4>No matching expenses</h4>
+        <p>Try widening your date range or clearing search filters.</p>
+        <button type="button" class="btn btn-secondary" style="margin-top:12px;" onclick="resetExpenseFilters()">Reset filters</button>
+      </div>`;
+    if(foot) foot.style.display = "none";
+    return;
+  }
+
+  const visible = showAllExpenses ? filtered : filtered.slice(0, visibleLimit);
   list.innerHTML = `
-    <div class="table-wrap">
+    <div class="table-wrap sw-mobile-cards">
       <table>
         <thead>
           <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Description</th>
-            <th scope="col">Category</th>
-            <th scope="col">Method</th>
-            <th scope="col" class="num-col">Amount</th>
+            ${sortHeaderHtml("date", "Date", false)}
+            ${sortHeaderHtml("description", "Description", false)}
+            ${sortHeaderHtml("category", "Category", false)}
+            ${sortHeaderHtml("method", "Method", false)}
+            ${sortHeaderHtml("amount", "Amount", true)}
             <th scope="col" class="num-col">Actions</th>
           </tr>
         </thead>
         <tbody>
           ${visible.map(item => `
             <tr id="expense-row-${item.id}">
-              <td>${escapeHTML(formatDate(getExpenseDate(item)))}</td>
-              <td><strong>${escapeHTML(getExpenseDescription(item))}</strong></td>
-              <td>${escapeHTML(getExpenseCategory(item))}</td>
-              <td>${escapeHTML(item.payment_method || "Other")}</td>
-              <td class="num-col amt-out">−${formatCurrency(getExpenseAmount(item))}</td>
-              <td class="num-col">
-                <button type="button" class="row-act-btn" onclick="startEdit(${item.id})">Edit</button>
-                <button type="button" class="row-act-btn del" onclick="deleteExpenseEntry(${item.id}, '${escapeHTML(getExpenseDescription(item))}')">Delete</button>
+              <td class="sw-date-cell" data-label="Date">${escapeHTML(formatDate(getExpenseDate(item)))}</td>
+              <td data-label="Description"><strong>${escapeHTML(getExpenseDescription(item))}</strong></td>
+              <td data-label="Category">${escapeHTML(getExpenseCategory(item))}</td>
+              <td data-label="Method">${escapeHTML(item.payment_method || "Other")}</td>
+              <td class="num-col amt-out" data-label="Amount">−${formatCurrency(getExpenseAmount(item))}</td>
+              <td class="num-col" data-label="Actions">
+                <div class="sw-row-actions">
+                  <button type="button" class="sw-icon-act" onclick="startEdit(${item.id})" title="Edit ${escapeHTML(getExpenseDescription(item))}" aria-label="Edit ${escapeHTML(getExpenseDescription(item))}">
+                    <svg class="ic" aria-hidden="true"><use href="#i-edit" /></svg>
+                  </button>
+                  <button type="button" class="sw-icon-act del" onclick="deleteExpenseEntry(${item.id}, '${escapeHTML(getExpenseDescription(item))}')" title="Delete ${escapeHTML(getExpenseDescription(item))}" aria-label="Delete ${escapeHTML(getExpenseDescription(item))}">
+                    <svg class="ic" aria-hidden="true"><use href="#i-trash" /></svg>
+                  </button>
+                </div>
               </td>
             </tr>
           `).join("")}
@@ -506,10 +674,31 @@ function renderExpenses(){
       </table>
     </div>`;
 
-  if(foot && filtered.length > 15){
+  list.querySelectorAll("[data-sort-key]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-sort-key");
+      if(sortState.key === key){
+        sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+      } else {
+        sortState.key = key;
+        sortState.dir = (key === "date" || key === "amount") ? "desc" : "asc";
+      }
+      renderExpenses();
+    });
+  });
+
+  if(foot && filtered.length > PAGE_STEP){
     foot.style.display = "flex";
     showingText.textContent = `Showing ${visible.length} of ${filtered.length} expenses`;
-    showAllBtn.textContent = showAllExpenses ? "Show less" : `Show all (${filtered.length})`;
+    const hasMore = !showAllExpenses && visible.length < filtered.length;
+    if(loadMoreBtn){
+      loadMoreBtn.style.display = hasMore ? "inline-flex" : "none";
+      const nextAdd = Math.min(PAGE_STEP, filtered.length - visible.length);
+      loadMoreBtn.textContent = `Load ${nextAdd} more`;
+    }
+    if(showAllBtn){
+      showAllBtn.textContent = (showAllExpenses || visible.length >= filtered.length) ? "Show top 15" : `Show all (${filtered.length})`;
+    }
   } else if(foot){
     foot.style.display = "none";
   }
@@ -533,6 +722,9 @@ async function loadExpenses(){
 
     const data = await response.json();
     expenses = Array.isArray(data) ? data : (data.expenses || data.data || []);
+    if(window.SpendWiseQuick && window.SpendWiseQuick.recordHistory){
+      window.SpendWiseQuick.recordHistory("expense", expenses);
+    }
 
     calculateStats();
     renderBreakdown();
@@ -581,6 +773,7 @@ function startEdit(id){
   const item = expenses.find(e => e.id === id);
   if(!item) return;
   editingId = id;
+  clearAllFieldErrors();
 
   document.getElementById("description").value = getExpenseDescription(item);
   document.getElementById("amount").value = getExpenseAmount(item);
@@ -594,7 +787,8 @@ function startEdit(id){
 
   document.getElementById("saveBtn").textContent = "Update Expense";
   if(window.SpendWiseQuick && window.SpendWiseQuick._syncForm) window.SpendWiseQuick._syncForm();
-  document.getElementById("expenseFormCard").scrollIntoView({behavior:"smooth"});
+  document.getElementById("expenseFormCard").scrollIntoView({behavior:"smooth", block:"start"});
+  document.getElementById("description").focus();
 }
 
 function exitEditMode(){
@@ -602,8 +796,14 @@ function exitEditMode(){
   document.getElementById("saveBtn").textContent = "Add Expense";
 }
 
+document.getElementById("description").addEventListener("input", () => setFieldError("descriptionField", "descriptionError", ""));
+document.getElementById("amount").addEventListener("input", () => setFieldError("amountField", "amountError", ""));
+document.getElementById("category").addEventListener("change", () => setFieldError("categoryField", "categoryError", ""));
+document.getElementById("expense_date").addEventListener("change", () => setFieldError("dateField", "dateError", ""));
+
 form.addEventListener("submit", async e => {
   e.preventDefault();
+  clearAllFieldErrors();
 
   const saveBtn = document.getElementById("saveBtn");
   const payload = {
@@ -617,22 +817,40 @@ form.addEventListener("submit", async e => {
     notes: document.getElementById("notes").value.trim()
   };
 
-  if(!payload.description || !payload.amount || payload.amount <= 0 || !payload.category || !payload.expense_date){
-    window.showToast("Enter a description, amount, category, and date.", "error");
-    showMessage("Enter a description, amount, category, and date.", "error");
-    return;
+  let firstFocus = null;
+  if(!payload.description){
+    setFieldError("descriptionField", "descriptionError", "Enter an expense name");
+    firstFocus = firstFocus || document.getElementById("description");
+  }
+  if(!payload.amount || payload.amount <= 0){
+    setFieldError("amountField", "amountError", "Enter an amount greater than 0");
+    firstFocus = firstFocus || document.getElementById("amount");
+  }
+  if(!payload.category){
+    setFieldError("categoryField", "categoryError", "Pick a category");
+    firstFocus = firstFocus || document.querySelector("#categoryField .sw-pill-opt") || document.getElementById("category");
   }
 
   const dateEl = document.getElementById("expense_date");
   const minD = (dateEl && dateEl.min) || (window.SpendWisePolicy && window.SpendWisePolicy.data ? window.SpendWisePolicy.data.minDate : "");
   const maxD = (dateEl && dateEl.max) || (window.SpendWisePolicy && window.SpendWisePolicy.data ? window.SpendWisePolicy.data.maxDate : "");
 
-  if ((dateEl && (dateEl.validity.badInput || dateEl.validity.rangeOverflow || dateEl.validity.rangeUnderflow)) || (minD && payload.expense_date < minD) || (maxD && payload.expense_date > maxD)) {
-    const errMsg = `Expense date must be between ${minD || 'account creation'} and ${maxD || '60-day limit'}.`;
-    if(window.showToast) window.showToast(errMsg, "error");
-    showMessage(errMsg, "error");
+  if(!payload.expense_date){
+    setFieldError("dateField", "dateError", "Pick an expense date");
+    firstFocus = firstFocus || dateEl;
+  } else if ((dateEl && (dateEl.validity.badInput || dateEl.validity.rangeOverflow || dateEl.validity.rangeUnderflow)) || (minD && payload.expense_date < minD) || (maxD && payload.expense_date > maxD)) {
+    const errMsg = `Date must be between ${minD || 'account creation'} and ${maxD || '60-day limit'}.`;
+    setFieldError("dateField", "dateError", errMsg);
+    firstFocus = firstFocus || dateEl;
+  }
+
+  if(firstFocus){
+    firstFocus.focus();
     return;
   }
+
+  const lastUsedMethod = document.getElementById("payment_method").value;
+  const lastUsedDate = document.getElementById("expense_date").value;
 
   saveBtn.disabled = true;
   saveBtn.textContent = "Saving...";
@@ -654,15 +872,27 @@ form.addEventListener("submit", async e => {
     const data = await response.json().catch(() => ({}));
     if(!response.ok) throw new Error(data.message || "Could not save expense");
 
-    window.showToast(data.message || "Expense saved.", "success");
-    showMessage(data.message || "Expense saved.", "success");
+    const wasEditing = !!editingId;
+    window.showToast(data.message || (wasEditing ? "Expense updated." : "Expense saved."), "success");
+    showMessage(data.message || (wasEditing ? "Expense updated." : "Expense saved."), "success");
     form.reset();
-    setDefaultDate();
+    if(!wasEditing){
+      document.getElementById("payment_method").value = lastUsedMethod;
+      document.getElementById("expense_date").value = lastUsedDate;
+      setTimeout(() => {
+        document.getElementById("payment_method").value = lastUsedMethod;
+        document.getElementById("expense_date").value = lastUsedDate;
+        if(window.SpendWiseQuick && window.SpendWiseQuick._syncPills) window.SpendWiseQuick._syncPills();
+      }, 20);
+    } else {
+      setDefaultDate();
+    }
     frequencyField.classList.remove("show");
     exitEditMode();
     highlightNextExpense = true;
     await loadExpenses();
     if(window.refreshNotifications) window.refreshNotifications();
+    document.getElementById("description").focus();
   }catch(error){
     console.error(error);
     window.showToast(error.message || "Could not save expense.", "error");
@@ -681,17 +911,75 @@ recurring.addEventListener("change", () => {
 
 document.getElementById("clearBtn").addEventListener("click", () => {
   form.reset();
+  clearAllFieldErrors();
   setDefaultDate();
   frequencyField.classList.remove("show");
   exitEditMode();
 });
 
-document.getElementById("categoryFilter").addEventListener("change", renderExpenses);
-document.getElementById("expenseSearch")?.addEventListener("input", renderExpenses);
-document.getElementById("expenseMonthFilter")?.addEventListener("change", renderExpenses);
-document.getElementById("expenseShowAllBtn")?.addEventListener("click", () => {
-  showAllExpenses = !showAllExpenses;
+document.getElementById("categoryFilter").addEventListener("change", () => {
+  visibleLimit = PAGE_STEP;
   renderExpenses();
+});
+document.getElementById("expenseSearch")?.addEventListener("input", () => {
+  visibleLimit = PAGE_STEP;
+  renderExpenses();
+});
+document.getElementById("expenseDateRange")?.addEventListener("change", e => {
+  document.getElementById("expenseCustomRange")?.classList.toggle("show", e.target.value === "custom");
+  visibleLimit = PAGE_STEP;
+  renderExpenses();
+});
+document.getElementById("expenseFromDate")?.addEventListener("change", () => {
+  visibleLimit = PAGE_STEP;
+  renderExpenses();
+});
+document.getElementById("expenseToDate")?.addEventListener("change", () => {
+  visibleLimit = PAGE_STEP;
+  renderExpenses();
+});
+document.getElementById("expenseClearDatesBtn")?.addEventListener("click", () => {
+  document.getElementById("expenseFromDate").value = "";
+  document.getElementById("expenseToDate").value = "";
+  renderExpenses();
+});
+document.getElementById("expenseLoadMoreBtn")?.addEventListener("click", () => {
+  visibleLimit += PAGE_STEP;
+  renderExpenses();
+});
+document.getElementById("expenseShowAllBtn")?.addEventListener("click", () => {
+  if(showAllExpenses || visibleLimit >= getFilteredSortedExpenses().length){
+    showAllExpenses = false;
+    visibleLimit = PAGE_STEP;
+  } else {
+    showAllExpenses = true;
+  }
+  renderExpenses();
+});
+document.getElementById("exportExpensesCsvBtn")?.addEventListener("click", () => {
+  const rows = getFilteredSortedExpenses();
+  if(!rows.length){
+    window.showToast("No expenses to export.", "warning");
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  if(window.SpendWiseExportCSV){
+    window.SpendWiseExportCSV(
+      `spendwise-expenses-${today}.csv`,
+      ["Date", "Description", "Category", "Method", "Amount", "Recurring", "Frequency", "Notes"],
+      rows.map(r => [
+        String(getExpenseDate(r) || "").slice(0, 10),
+        getExpenseDescription(r),
+        getExpenseCategory(r),
+        r.payment_method || "",
+        getExpenseAmount(r).toFixed(2),
+        r.recurring ? "Yes" : "No",
+        r.frequency || "",
+        r.notes || ""
+      ])
+    );
+    window.showToast(`Exported ${rows.length} expenses to CSV.`, "success");
+  }
 });
 
 setDefaultDate();

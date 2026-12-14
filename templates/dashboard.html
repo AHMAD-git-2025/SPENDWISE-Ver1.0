@@ -78,7 +78,7 @@
 }
 .stat-box { padding: 18px 20px; }
 .stat-box .lb {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -214,7 +214,7 @@
    </div>
    <div class="quick-row">
     <label for="dashQuickInput" class="sw-sr-select">Quick-Add transaction</label>
-    <input type="text" id="dashQuickInput" placeholder="Example: 250 chai upi   or   180 metro yesterday   or   Salary 45000 bank" autocomplete="off">
+    <input type="text" id="dashQuickInput" placeholder="e.g. 250 chai today  or  Salary 50000 bank" autocomplete="off">
     <button type="button" class="btn" id="dashQuickSubmit">Add Entry</button>
     <button type="button" class="btn btn-secondary" onclick="window.SpendWiseQuick && window.SpendWiseQuick.openModal('expense')">Full Quick-Add</button>
    </div>
@@ -372,16 +372,16 @@ function render(d) {
 
   const tx = d.recent_transactions || [];
   $('txs').innerHTML = tx.length
-    ? `<div class="table-wrap"><table>
+    ? `<div class="table-wrap sw-mobile-cards"><table>
         <thead><tr><th scope="col">Date</th><th scope="col">Entry</th><th scope="col">Category</th><th scope="col" class="num-col">Amount</th></tr></thead>
         <tbody>${tx.map(t => {
           const isInc = t.type === 'income';
           const dt = t.date ? new Date(t.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
           return `<tr>
-            <td>${esc(dt)}</td>
-            <td><strong>${esc(t.name)}</strong></td>
-            <td>${esc(t.category || 'Other')}</td>
-            <td class="num-col ${isInc ? 'amt-in' : 'amt-out'}">${isInc ? '+' : '−'}${money(t.amount)}</td>
+            <td class="sw-date-cell" data-label="Date">${esc(dt)}</td>
+            <td data-label="Entry"><strong>${esc(t.name)}</strong></td>
+            <td data-label="Category">${esc(t.category || 'Other')}</td>
+            <td class="num-col ${isInc ? 'amt-in' : 'amt-out'}" data-label="Amount">${isInc ? '+' : '−'}${money(t.amount)}</td>
           </tr>`;
         }).join('')}</tbody>
        </table></div>`

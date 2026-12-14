@@ -198,6 +198,38 @@ class SpendWiseTestCase(unittest.TestCase):
             sidebars.add(normalized)
         self.assertEqual(len(sidebars), 1)
 
+    def test_ledger_pages_have_summary_strip_range_filter_and_csv_export(self):
+        for tpl, route in [("income.html", "/income"), ("expenses.html", "/expenses")]:
+            with spendwise_app.app.test_request_context(route):
+                html = spendwise_app.render_template(tpl)
+            self.assertIn("sw-ledger-summary", html, tpl)
+            self.assertIn("this-month", html, tpl)
+            self.assertIn("last-30", html, tpl)
+            self.assertIn("last-90", html, tpl)
+            self.assertIn("Export CSV", html, tpl)
+            self.assertNotIn('id="incomeMonthFilter"', html, tpl)
+            self.assertNotIn('id="expenseMonthFilter"', html, tpl)
+
+        with spendwise_app.app.test_request_context("/reports"):
+            reports_html = spendwise_app.render_template("reports.html")
+        self.assertIn("exportReportCsvBtn", reports_html)
+        self.assertIn("last-30", reports_html)
+        self.assertIn("last-90", reports_html)
+
+    def test_app_templates_load_ui_js_once(self):
+        for tpl, route in [
+            ("dashboard.html", "/dashboard"),
+            ("income.html", "/income"),
+            ("expenses.html", "/expenses"),
+            ("budget.html", "/budget"),
+            ("reports.html", "/reports"),
+            ("goals.html", "/goals"),
+            ("settings.html", "/settings"),
+        ]:
+            with spendwise_app.app.test_request_context(route):
+                html = spendwise_app.render_template(tpl)
+            self.assertEqual(html.count("/static/js/ui.js"), 1, tpl)
+
 
 if __name__ == "__main__":
     unittest.main()

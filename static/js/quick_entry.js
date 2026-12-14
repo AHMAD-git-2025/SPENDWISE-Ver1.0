@@ -161,6 +161,62 @@
     return str;
   }
 
+  function rawLocalDateStr(offsetDays) {
+    const d = new Date();
+    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // --- Learned Source/Description -> Category History Map ---
+  function getHistoryMap(kind) {
+    try {
+      return JSON.parse(localStorage.getItem('spendwise_cat_map_' + kind) || '{}') || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveHistoryEntry(kind, name, category) {
+    const key = String(name || '').trim().toLowerCase();
+    if (!key || !category) return;
+    try {
+      const map = getHistoryMap(kind);
+      map[key] = category;
+      const keys = Object.keys(map);
+      if (keys.length > 150) {
+        delete map[keys[0]];
+      }
+      localStorage.setItem('spendwise_cat_map_' + kind, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function recordHistory(kind, items) {
+    if (!Array.isArray(items) || !items.length) return;
+    try {
+      const map = getHistoryMap(kind);
+      // Iterate oldest->newest so most recent entry wins
+      [...items].reverse().forEach(it => {
+        const name = kind === 'income' ? it.source : (it.description || it.expense_name || it.name);
+        const key = String(name || '').trim().toLowerCase();
+        if (key && it.category) map[key] = it.category;
+      });
+      localStorage.setItem('spendwise_cat_map_' + kind, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function matchHistoryCategory(text, kind) {
+    const q = String(text || '').trim().toLowerCase();
+    if (!q || q.length < 2) return '';
+    const map = getHistoryMap(kind);
+    if (map[q]) return map[q];
+    for (const [k, cat] of Object.entries(map)) {
+      if (k.startsWith(q) || (q.length >= 3 && k.includes(q))) {
+        return cat;
+      }
+    }
+    return '';
+  }
+
   function suggestCategory(text, kind) {
     const lower = String(text || '').toLowerCase();
     if (!lower.trim()) return '';
@@ -404,12 +460,12 @@
         <div class="sw-smart-input-wrap">
           <label for="swSmartInput" class="sw-sr-select">Quick-Add transaction</label>
           <input type="text" class="sw-smart-input" id="swSmartInput" placeholder="${kind === 'income'
-            ? 'Quick-Add: e.g. "Salary 45000 bank monthly" or paste bank SMS'
-            : 'Quick-Add: e.g. "250 chai" or "Swiggy 320 upi yesterday"'}" autocomplete="off">
+            ? 'e.g. Salary 50000 today'
+            : 'e.g. 250 chai today'}" autocomplete="off">
           <button type="button" class="sw-smart-apply" id="swSmartAddBtn">Add Now</button>
         </div>
         <button type="button" class="sw-bulk-btn" id="swBulkOpenBtn" title="Import multiple lines, SMS alerts, or CSV">
-          <svg class="ic" style="width:15px;height:15px;"><use href="#i-upload" /></svg>
+          <svg class="ic" style="width:15px;height:15px;" aria-hidden="true"><use href="#i-upload" /></svg>
           <span>Bulk / SMS</span>
         </button>
       </div>
@@ -451,11 +507,11 @@
       }
       if (recEl) {
         recEl.checked = Boolean(parsed.recurring);
-        if (freqField) freqField.classList.toggle('show', recEl.checked);
+        if (typeof syncRepeatUI === 'function') syncRepeatUI();
         if (freqEl && parsed.frequency) freqEl.value = parsed.frequency;
       }
-      if (moreToggle && (recEl?.checked || notesEl?.value)) {
-        setMoreOpen(true);
+      if (typeof setNotesOpen === 'function' && notesEl && notesEl.value.trim()) {
+        setNotesOpen(true);
       }
     }
 
@@ -532,15 +588,23 @@
       });
     });
 
-    // 2. Quick Amount Chips under amount input
+    // 2. Quick Additive Amount Chips + Clear chip under amount input
     if (amountEl) {
       const amtChips = document.createElement('div');
       amtChips.className = 'sw-mini-chips';
+      amtChips.setAttribute('role', 'group');
+      amtChips.setAttribute('aria-label', 'Add amount presets');
+      const hint = document.createElement('span');
+      hint.className = 'sw-chips-hint';
+      hint.textContent = 'Add:';
+      amtChips.appendChild(hint);
+
       [100, 500, 1000, 5000].forEach(val => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'sw-mini-chip';
         b.textContent = '+' + getSym() + val.toLocaleString('en-IN');
+        b.setAttribute('aria-label', `Add ${getSym()}${val.toLocaleString('en-IN')} to amount`);
         b.addEventListener('click', () => {
           const cur = parseFloat(amountEl.value) || 0;
           amountEl.value = (cur + val).toFixed(0);
@@ -548,11 +612,27 @@
         });
         amtChips.appendChild(b);
       });
+
+      const clearChip = document.createElement('button');
+      clearChip.type = 'button';
+      clearChip.className = 'sw-mini-chip sw-chip-clear';
+      clearChip.textContent = 'Clear';
+      clearChip.setAttribute('aria-label', 'Clear amount');
+      clearChip.addEventListener('click', () => {
+        amountEl.value = '';
+        amountEl.dispatchEvent(new Event('input', { bubbles: true }));
+        amountEl.focus();
+      });
+      amtChips.appendChild(clearChip);
       amountEl.closest('.field').appendChild(amtChips);
     }
 
-    // 3. Date Quick Pills (Today / Yesterday)
+    // 3. Date Quick Pills (Today / Yesterday) respecting 60-day policy bounds
+    let yesterdayBtn = null;
     if (dateEl) {
+      if (window.SpendWisePolicy) {
+        window.SpendWisePolicy.applyToInput(dateEl);
+      }
       const dtChips = document.createElement('div');
       dtChips.className = 'sw-mini-chips';
       [
@@ -563,27 +643,51 @@
         b.type = 'button';
         b.className = 'sw-mini-chip';
         b.textContent = opt.label;
+        if (opt.offset === -1) yesterdayBtn = b;
         b.addEventListener('click', () => {
           dateEl.value = localDateStr(opt.offset);
           dateEl.dispatchEvent(new Event('change', { bubbles: true }));
         });
         dtChips.appendChild(b);
       });
-      dateEl.closest('.field').appendChild(dtChips);
+
+      function updateDateQuickChips() {
+        if (!yesterdayBtn) return;
+        const yRaw = rawLocalDateStr(-1);
+        const minD = dateEl.min || (window.SpendWisePolicy && window.SpendWisePolicy.data ? window.SpendWisePolicy.data.minDate : '');
+        const maxD = dateEl.max || (window.SpendWisePolicy && window.SpendWisePolicy.data ? window.SpendWisePolicy.data.maxDate : '');
+        const blocked = Boolean((minD && yRaw < minD) || (maxD && yRaw > maxD));
+        yesterdayBtn.disabled = blocked;
+        yesterdayBtn.title = blocked ? `Yesterday (${yRaw}) is outside your 60-day policy window` : 'Set date to yesterday';
+      }
+      updateDateQuickChips();
+      window.addEventListener('spendwise-policy-ready', updateDateQuickChips);
+
+      const hintNode = dateEl.closest('.field').querySelector('.field-hint');
+      if (hintNode) {
+        dateEl.closest('.field').insertBefore(dtChips, hintNode);
+      } else {
+        dateEl.closest('.field').appendChild(dtChips);
+      }
     }
 
-    // 4. Category Pills (synced with hidden/accessible <select>)
+    // 4. Category Pills (synced with hidden/accessible <select>, paired cleanly in grid)
     let catPillsWrap = null;
+    let autoFilledSalarySource = false;
     if (catSelect) {
       catSelect.classList.add('sw-sr-select');
+      catSelect.setAttribute('tabindex', '-1');
       catPillsWrap = document.createElement('div');
       catPillsWrap.className = 'sw-pill-grid';
+      catPillsWrap.setAttribute('role', 'group');
+      catPillsWrap.setAttribute('aria-label', 'Category options');
       cats.forEach(c => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'sw-pill-opt';
         b.dataset.value = c.value;
-        b.textContent = c.value === 'Bills' ? 'Bills' : c.value;
+        b.setAttribute('aria-pressed', 'false');
+        b.innerHTML = `<svg class="ic sw-pill-check" aria-hidden="true"><use href="#i-check" /></svg><span>${esc(c.value === 'Bills' ? 'Bills' : c.value)}</span>`;
         b.addEventListener('click', () => {
           manualCategoryPicked = true;
           catSelect.value = c.value;
@@ -593,7 +697,6 @@
         catPillsWrap.appendChild(b);
       });
       const catField = catSelect.closest('.field');
-      catField.classList.add('full');
       catField.appendChild(catPillsWrap);
     }
 
@@ -601,11 +704,23 @@
       if (!catPillsWrap || !catSelect) return;
       const val = catSelect.value;
       catPillsWrap.querySelectorAll('.sw-pill-opt').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.value === val);
+        const active = btn.dataset.value === val;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
     }
     if (catSelect) {
-      catSelect.addEventListener('change', syncCategoryPills);
+      catSelect.addEventListener('change', () => {
+        syncCategoryPills();
+        // Smart default: choosing Salary pre-fills source with "Salary" if empty
+        if (kind === 'income' && catSelect.value === 'Salary' && nameEl) {
+          if (!nameEl.value.trim()) {
+            nameEl.value = 'Salary';
+            autoFilledSalarySource = true;
+            nameEl.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+      });
       syncCategoryPills();
     }
 
@@ -624,18 +739,22 @@
       if (dateEl) dateEl.addEventListener('change', refreshHint);
     }
 
-    // 5. Payment / Account Pills (synced with <select>)
+    // 5. Payment / Account Pills (synced with <select>, paired with Category)
     let methodPillsWrap = null;
     if (methodSelect) {
       methodSelect.classList.add('sw-sr-select');
+      methodSelect.setAttribute('tabindex', '-1');
       methodPillsWrap = document.createElement('div');
       methodPillsWrap.className = 'sw-pill-grid';
+      methodPillsWrap.setAttribute('role', 'group');
+      methodPillsWrap.setAttribute('aria-label', kind === 'income' ? 'Account or wallet options' : 'Payment method options');
       methods.forEach(m => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'sw-pill-opt';
         b.dataset.value = m;
-        b.textContent = m;
+        b.setAttribute('aria-pressed', 'false');
+        b.innerHTML = `<svg class="ic sw-pill-check" aria-hidden="true"><use href="#i-check" /></svg><span>${esc(m)}</span>`;
         b.addEventListener('click', () => {
           methodSelect.value = m;
           methodSelect.dispatchEvent(new Event('change', { bubbles: true }));
@@ -644,7 +763,6 @@
         methodPillsWrap.appendChild(b);
       });
       const mField = methodSelect.closest('.field');
-      mField.classList.add('full');
       mField.appendChild(methodPillsWrap);
     }
 
@@ -652,7 +770,9 @@
       if (!methodPillsWrap || !methodSelect) return;
       const val = methodSelect.value;
       methodPillsWrap.querySelectorAll('.sw-pill-opt').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.value === val);
+        const active = btn.dataset.value === val;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
     }
     if (methodSelect) {
@@ -660,51 +780,125 @@
       syncMethodPills();
     }
 
-    // 6. Auto-Category Suggestion while typing name/source
-      if (nameEl && catSelect) {
-        nameEl.addEventListener('input', () => {
-          if (manualCategoryPicked && catSelect.value) return;
-          const suggested = suggestCategory(nameEl.value, kind);
-          if (suggested && catSelect.value !== suggested) {
-            catSelect.value = suggested;
-            syncCategoryPills();
-            if (budgetHintEl) updateBudgetHint(budgetHintEl, catSelect.value, amountEl?.value, dateEl?.value);
-          }
-        });
-      }
+    // 6. Auto-Category Suggestion while typing name/source (history match first, then keyword)
+    if (nameEl && catSelect) {
+      nameEl.addEventListener('input', () => {
+        if (autoFilledSalarySource && nameEl.value.trim() !== 'Salary') {
+          autoFilledSalarySource = false;
+        }
+        if (manualCategoryPicked && catSelect.value) return;
+        const fromHistory = matchHistoryCategory(nameEl.value, kind);
+        const suggested = fromHistory || suggestCategory(nameEl.value, kind);
+        if (suggested && catSelect.value !== suggested) {
+          catSelect.value = suggested;
+          syncCategoryPills();
+          if (budgetHintEl) updateBudgetHint(budgetHintEl, catSelect.value, amountEl?.value, dateEl?.value);
+        }
+      });
+    }
 
-    // 7. Collapsible "Recurring & Notes" section so the default form looks light
+    // 7. Separate "Repeats monthly" toggle (with optional Day of month) and collapsible optional Notes
     const recField = recEl ? recEl.closest('.field') : null;
     const notesField = notesEl ? notesEl.closest('.field') : null;
-    let moreToggle = null;
-    function setMoreOpen(open) {
-      if (recField) recField.style.display = open ? '' : 'none';
-      if (notesField) notesField.style.display = open ? '' : 'none';
-      if (freqField && !open) freqField.classList.remove('show');
-      if (freqField && open && recEl && recEl.checked) freqField.classList.add('show');
-      if (moreToggle) {
-        moreToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        moreToggle.textContent = open ? '− Hide Recurring & Notes' : '+ Add Recurring / Notes';
-      }
-    }
-    if (recField && notesField) {
-      moreToggle = document.createElement('button');
-      moreToggle.type = 'button';
-      moreToggle.className = 'sw-more-toggle field full';
-      moreToggle.setAttribute('aria-expanded', 'false');
-      moreToggle.addEventListener('click', () => {
-        const isOpen = moreToggle.getAttribute('aria-expanded') === 'true';
-        setMoreOpen(!isOpen);
-      });
-      recField.parentNode.insertBefore(moreToggle, recField);
-      setMoreOpen(false);
+    let notesToggle = null;
+    let repeatSubEl = null;
+    let repeatDayEl = null;
+
+    function syncRepeatUI() {
+      if (!recEl) return;
+      const on = Boolean(recEl.checked);
+      if (repeatSubEl) repeatSubEl.classList.toggle('show', on);
+      if (freqField) freqField.classList.toggle('show', on);
+      if (on && freqEl && !freqEl.value) freqEl.value = 'Monthly';
     }
 
-    // Record last saved entry on form submit & keep pills synced on reset/edit
+    function setNotesOpen(open) {
+      if (notesField) notesField.style.display = open ? '' : 'none';
+      if (notesToggle) {
+        notesToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        notesToggle.textContent = open ? '− Hide note' : '+ Add note (optional)';
+      }
+    }
+
+    if (recField && recEl) {
+      // Transform recurring field into a compact "Repeats monthly" switch + optional day of month
+      recField.classList.add('full');
+      const oldCheckRow = recField.querySelector('.check-row');
+      const oldTopLabel = recField.querySelector(':scope > label:not(.check-row)');
+      if (oldTopLabel) oldTopLabel.style.display = 'none';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'sw-extra-row';
+      const switchLbl = document.createElement('label');
+      switchLbl.className = 'sw-repeat-toggle-wrap';
+      switchLbl.setAttribute('for', 'recurring');
+      const sw = document.createElement('span');
+      sw.className = 'switch';
+      const slider = document.createElement('span');
+      slider.className = 'slider';
+      sw.appendChild(recEl);
+      sw.appendChild(slider);
+      const txt = document.createElement('span');
+      txt.textContent = 'Repeats monthly';
+      switchLbl.appendChild(sw);
+      switchLbl.appendChild(txt);
+      wrap.appendChild(switchLbl);
+
+      if (notesField) {
+        notesToggle = document.createElement('button');
+        notesToggle.type = 'button';
+        notesToggle.className = 'sw-more-toggle';
+        notesToggle.setAttribute('aria-expanded', 'false');
+        notesToggle.addEventListener('click', () => {
+          const isOpen = notesToggle.getAttribute('aria-expanded') === 'true';
+          setNotesOpen(!isOpen);
+          if (!isOpen && notesEl) notesEl.focus();
+        });
+        wrap.appendChild(notesToggle);
+      }
+
+      if (oldCheckRow) oldCheckRow.remove();
+      recField.appendChild(wrap);
+
+      // Optional Day of month + Frequency row when Repeats monthly is toggled ON
+      repeatSubEl = document.createElement('div');
+      repeatSubEl.className = 'sw-repeat-sub';
+
+      const dayWrap = document.createElement('div');
+      dayWrap.className = 'field';
+      const dayLbl = document.createElement('label');
+      dayLbl.setAttribute('for', 'swRepeatDay');
+      dayLbl.textContent = 'Day of month (optional)';
+      repeatDayEl = document.createElement('select');
+      repeatDayEl.id = 'swRepeatDay';
+      repeatDayEl.innerHTML = '<option value="">Same as entry date</option>' +
+        Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">Day ${i + 1}</option>`).join('');
+      dayWrap.appendChild(dayLbl);
+      dayWrap.appendChild(repeatDayEl);
+      repeatSubEl.appendChild(dayWrap);
+
+      if (freqField) {
+        freqField.classList.remove('frequency');
+        freqField.style.display = 'flex';
+        repeatSubEl.appendChild(freqField);
+        if (freqEl) freqEl.value = 'Monthly';
+      }
+      recField.appendChild(repeatSubEl);
+
+      recEl.addEventListener('change', syncRepeatUI);
+      syncRepeatUI();
+    }
+
+    if (notesField) {
+      setNotesOpen(false);
+    }
+
+    // Record last saved entry + source->category history on form submit
     form.addEventListener('submit', () => {
       if (nameEl && amountEl && catSelect && methodSelect) {
         const amt = parseFloat(amountEl.value);
-        if (nameEl.value.trim() && amt > 0) {
+        if (nameEl.value.trim() && amt > 0 && catSelect.value) {
+          saveHistoryEntry(kind, nameEl.value.trim(), catSelect.value);
           saveLastEntry(kind, {
             name: nameEl.value.trim(),
             amount: amt,
@@ -717,24 +911,34 @@
         }
       }
       manualCategoryPicked = false;
+      autoFilledSalarySource = false;
     });
 
     form.addEventListener('reset', () => {
       manualCategoryPicked = false;
+      autoFilledSalarySource = false;
       setTimeout(() => {
         syncCategoryPills();
         syncMethodPills();
-        setMoreOpen(false);
+        syncRepeatUI();
+        setNotesOpen(false);
+        if (repeatDayEl) repeatDayEl.value = '';
       }, 10);
     });
 
-    // Expose sync helper for startEdit()
+    // Expose sync helpers for startEdit() and post-save state restoration
     window.SpendWiseQuick._syncForm = function () {
       manualCategoryPicked = true;
       syncCategoryPills();
       syncMethodPills();
-      const hasMore = Boolean((recEl && recEl.checked) || (notesEl && notesEl.value.trim()));
-      setMoreOpen(hasMore);
+      syncRepeatUI();
+      const hasNotes = Boolean(notesEl && notesEl.value.trim());
+      setNotesOpen(hasNotes);
+    };
+    window.SpendWiseQuick._syncPills = function () {
+      syncCategoryPills();
+      syncMethodPills();
+      syncRepeatUI();
     };
   }
 
@@ -859,13 +1063,13 @@
 
         <div class="sw-smart-input-wrap" style="margin-bottom:10px;">
           <label for="swModalSmart" class="sw-sr-select">Quick-Add transaction line</label>
-          <input type="text" class="sw-smart-input" id="swModalSmart" placeholder='Type e.g. "250 chai" or "Salary 45000 bank"' autocomplete="off">
+          <input type="text" class="sw-smart-input" id="swModalSmart" placeholder='e.g. "250 chai" or "Salary 50000 today"' autocomplete="off">
           <button type="button" class="sw-smart-apply" id="swModalInstant">Add Now</button>
         </div>
 
         <div class="sw-presets-row" id="swModalPresets" style="margin-bottom:14px;"></div>
 
-        <form id="swModalForm" class="sw-modal-form">
+        <form id="swModalForm" class="sw-modal-form" novalidate>
           <div class="sw-modal-grid">
             <div class="sw-mf">
               <label id="swModalNameLbl" for="swModalName">${kind === 'income' ? 'Income source *' : 'Expense name *'}</label>
@@ -875,9 +1079,11 @@
               <label for="swModalAmt">Amount (${getSym()}) *</label>
               <input id="swModalAmt" type="number" min="0.01" step="0.01" required placeholder="0.00">
               <div class="sw-mini-chips">
+                <span class="sw-chips-hint">Add:</span>
                 <button type="button" class="sw-mini-chip" data-amt="100">+${getSym()}100</button>
                 <button type="button" class="sw-mini-chip" data-amt="500">+${getSym()}500</button>
                 <button type="button" class="sw-mini-chip" data-amt="1000">+${getSym()}1,000</button>
+                <button type="button" class="sw-mini-chip sw-chip-clear" id="swModalAmtClear">Clear</button>
               </div>
             </div>
             <div class="sw-mf full">
@@ -936,10 +1142,8 @@
 
     fetchBudgetsOnce(false).then(refreshModalBudgetHint);
 
-    if (window.SpendWisePolicy && window.SpendWisePolicy.data) {
-      const p = window.SpendWisePolicy.data;
-      if (p.minDate) dateEl.min = p.minDate;
-      if (p.maxDate) dateEl.max = p.maxDate;
+    if (window.SpendWisePolicy) {
+      window.SpendWisePolicy.applyToInput(dateEl);
     }
 
     function renderKindState() {
@@ -958,10 +1162,10 @@
       fullLink.textContent = `Open full ${kind} page →`;
 
       catsEl.innerHTML = cats.map(c =>
-        `<button type="button" class="sw-pill-opt ${c.value === selectedCat ? 'active' : ''}" data-cat="${esc(c.value)}">${esc(c.value)}</button>`
+        `<button type="button" class="sw-pill-opt ${c.value === selectedCat ? 'active' : ''}" aria-pressed="${c.value === selectedCat ? 'true' : 'false'}" data-cat="${esc(c.value)}"><svg class="ic sw-pill-check" aria-hidden="true"><use href="#i-check" /></svg><span>${esc(c.value)}</span></button>`
       ).join('');
       methodsEl.innerHTML = methods.map(m =>
-        `<button type="button" class="sw-pill-opt ${m === selectedMethod ? 'active' : ''}" data-method="${esc(m)}">${esc(m)}</button>`
+        `<button type="button" class="sw-pill-opt ${m === selectedMethod ? 'active' : ''}" aria-pressed="${m === selectedMethod ? 'true' : 'false'}" data-method="${esc(m)}"><svg class="ic sw-pill-check" aria-hidden="true"><use href="#i-check" /></svg><span>${esc(m)}</span></button>`
       ).join('');
 
       const last = getLastEntry(kind);
@@ -1000,7 +1204,14 @@
       if (!btn) return;
       manualCat = true;
       selectedCat = btn.dataset.cat;
-      catsEl.querySelectorAll('.sw-pill-opt').forEach(b => b.classList.toggle('active', b === btn));
+      catsEl.querySelectorAll('.sw-pill-opt').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      if (kind === 'income' && selectedCat === 'Salary' && !nameEl.value.trim()) {
+        nameEl.value = 'Salary';
+      }
       refreshModalBudgetHint();
     });
 
@@ -1008,7 +1219,11 @@
       const btn = e.target.closest('[data-method]');
       if (!btn) return;
       selectedMethod = btn.dataset.method;
-      methodsEl.querySelectorAll('.sw-pill-opt').forEach(b => b.classList.toggle('active', b === btn));
+      methodsEl.querySelectorAll('.sw-pill-opt').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
     });
 
     modal.querySelectorAll('[data-amt]').forEach(btn => {
@@ -1017,6 +1232,11 @@
         amtEl.value = (cur + Number(btn.dataset.amt)).toFixed(0);
         refreshModalBudgetHint();
       });
+    });
+    modal.querySelector('#swModalAmtClear')?.addEventListener('click', () => {
+      amtEl.value = '';
+      refreshModalBudgetHint();
+      amtEl.focus();
     });
 
     amtEl.addEventListener('input', refreshModalBudgetHint);
@@ -1046,10 +1266,14 @@
 
     nameEl.addEventListener('input', () => {
       if (manualCat) return;
-      const sug = suggestCategory(nameEl.value, kind);
+      const sug = matchHistoryCategory(nameEl.value, kind) || suggestCategory(nameEl.value, kind);
       if (sug && sug !== selectedCat) {
         selectedCat = sug;
-        catsEl.querySelectorAll('.sw-pill-opt').forEach(b => b.classList.toggle('active', b.dataset.cat === selectedCat));
+        catsEl.querySelectorAll('.sw-pill-opt').forEach(b => {
+          const active = b.dataset.cat === selectedCat;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
       }
     });
 
@@ -1102,6 +1326,7 @@
         if (!res.ok || !data.success) throw new Error(data.message || 'Could not save entry');
 
         saveLastEntry(kind, { name, amount, category: selectedCat, method: selectedMethod, recurring: false });
+        saveHistoryEntry(kind, name, selectedCat);
         if (window.showToast) window.showToast(`${kind === 'income' ? 'Income' : 'Expense'} added: ${name} (${formatMoney(amount)})`, 'success');
         if (kind === 'income' && window.spendwiseConfetti) window.spendwiseConfetti();
         close();
@@ -1236,6 +1461,7 @@
     parseSmartLine,
     parseBatch,
     suggestCategory,
+    recordHistory,
     enhanceFormPage,
     openBulkModal,
     openModal,

@@ -67,6 +67,10 @@
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
 <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+<symbol id="i-more-horizontal" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
 </svg>`;
 
   // --- 2. Single Global Theme System ---
@@ -217,8 +221,11 @@
     message = 'Are you sure you want to proceed?',
     confirmText = 'Confirm',
     cancelText = 'Cancel',
-    danger = false
+    danger = false,
+    isDestructive = false
   } = {}) {
+    const isDanger = Boolean(danger || isDestructive);
+    const prevFocus = document.activeElement;
     return new Promise(resolve => {
       const backdrop = document.createElement('div');
       backdrop.className = 'sw-modal-backdrop';
@@ -227,10 +234,10 @@
           <h3 id="swModalTitle" style="margin:0 0 10px;font-size:18px;">${escapeHTML(title)}</h3>
           <p style="margin:0 0 22px;color:var(--muted);font-size:14px;line-height:1.5;">${escapeHTML(message)}</p>
           <div style="display:flex;justify-content:flex-end;gap:10px;">
-            <button type="button" class="btn btn-secondary" id="swModalCancel" style="padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;">
+            <button type="button" class="btn btn-secondary" id="swModalCancel">
               ${escapeHTML(cancelText)}
             </button>
-            <button type="button" class="btn ${danger ? 'btn-danger' : ''}" id="swModalConfirm" style="padding:10px 18px;border-radius:var(--radius-md);border:0;color:#fff;background:${danger ? 'var(--red)' : 'var(--primary)'};font-weight:600;">
+            <button type="button" class="btn ${isDanger ? 'btn-danger' : ''}" id="swModalConfirm">
               ${escapeHTML(confirmText)}
             </button>
           </div>
@@ -238,11 +245,20 @@
       `;
 
       document.body.appendChild(backdrop);
-      requestAnimationFrame(() => backdrop.classList.add('open'));
+      requestAnimationFrame(() => {
+        backdrop.classList.add('open');
+        backdrop.querySelector('#swModalCancel')?.focus();
+      });
 
       const close = result => {
+        document.removeEventListener('keydown', keyHandler);
         backdrop.classList.remove('open');
-        setTimeout(() => backdrop.remove(), 250);
+        setTimeout(() => {
+          backdrop.remove();
+          if (prevFocus && typeof prevFocus.focus === 'function') {
+            try { prevFocus.focus(); } catch (_) {}
+          }
+        }, 200);
         resolve(result);
       };
 
@@ -254,7 +270,6 @@
 
       const keyHandler = e => {
         if (e.key === 'Escape') {
-          document.removeEventListener('keydown', keyHandler);
           close(false);
         }
       };
@@ -282,8 +297,14 @@
       document.body.insertAdjacentElement('afterbegin', div);
     }
 
-    // Inject subtle geometric Passbook Ledger background shapes once
-    if (!document.getElementById('swBgCanvas')) {
+    // Mark app pages so decorative background shapes do not compete with ledger data
+    const isAppPage = ['/dashboard', '/income', '/expenses', '/budget', '/reports', '/goals', '/settings'].some(p => location.pathname.startsWith(p));
+    if (isAppPage) {
+      document.body.classList.add('sw-app-page');
+    }
+
+    // Inject subtle geometric Passbook Ledger background shapes on public/auth pages only
+    if (!isAppPage && !document.getElementById('swBgCanvas')) {
       const bg = document.createElement('div');
       bg.id = 'swBgCanvas';
       bg.className = 'sw-bg-canvas';
@@ -914,7 +935,7 @@
   }
 
   function applyToInput(el) {
-    if (!el) return;
+    if (!el || el.dataset.noPolicy === 'true') return;
     const isMonth = el.type === 'month' || el.id === 'budget_month';
 
     // If policyData is not yet set, inspect element's own min/max
@@ -1013,17 +1034,52 @@
     const monthReadable = `${policyData.minMonth} – ${policyData.maxMonth}`;
 
     const hints = [
-      { id: 'expenseDateHint', text: `60-Day Policy: Select between ${readable}` },
-      { id: 'incomeDateHint', text: `60-Day Policy: Select between ${readable}` },
-      { id: 'goalDeadlineHint', text: `60-Day Policy: Deadline must be between ${readable}` },
-      { id: 'reportsDateHint', text: `60-Day Data Window: ${readable}` },
-      { id: 'budgetMonthHint', text: `60-Day Data Window: ${monthReadable}` }
+      { id: 'expenseDateHint', text: `60-day window: ${readable}`, tip: `SpendWise stores entries within 60 days of account creation (${readable}). Dates outside this window cannot be picked.` },
+      { id: 'incomeDateHint', text: `60-day window: ${readable}`, tip: `SpendWise stores entries within 60 days of account creation (${readable}). Dates outside this window cannot be picked.` },
+      { id: 'goalDeadlineHint', text: `60-day window: ${readable}`, tip: `Goal target dates must fall between ${readable}.` },
+      { id: 'reportsDateHint', text: `60-day window: ${readable}`, tip: `Report data is retained for ${readable}.` },
+      { id: 'budgetMonthHint', text: `60-day window: ${monthReadable}`, tip: `Budgets can be created for months between ${monthReadable}.` }
     ];
 
     hints.forEach(h => {
       const el = document.getElementById(h.id);
-      if (el) el.textContent = h.text;
+      if (!el) return;
+      el.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = h.text;
+      el.appendChild(span);
+
+      const wrap = document.createElement('span');
+      wrap.className = 'sw-policy-wrap';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sw-info-tip-btn';
+      btn.setAttribute('aria-label', 'About 60-day date policy');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.textContent = 'i';
+      const pop = document.createElement('span');
+      pop.className = 'sw-info-popover';
+      pop.setAttribute('role', 'tooltip');
+      pop.textContent = h.tip;
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const isOpen = wrap.classList.toggle('open');
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+      wrap.appendChild(btn);
+      wrap.appendChild(pop);
+      el.appendChild(wrap);
     });
+
+    if (!window.__swPolicyTipDocBound) {
+      window.__swPolicyTipDocBound = true;
+      document.addEventListener('click', () => {
+        document.querySelectorAll('.sw-policy-wrap.open').forEach(w => {
+          w.classList.remove('open');
+          w.querySelector('.sw-info-tip-btn')?.setAttribute('aria-expanded', 'false');
+        });
+      });
+    }
   }
 
   function applyToAll() {
@@ -1040,6 +1096,7 @@
     ];
     document.querySelectorAll(selectors.join(',')).forEach(applyToInput);
     updateHintElements();
+    window.dispatchEvent(new CustomEvent('spendwise-policy-ready', { detail: policyData }));
   }
 
   window.SpendWisePolicy = {
@@ -1157,6 +1214,67 @@
     setCode: setCurrencyCode,
     format: formatMoney,
     applyDom: applyCurrencyDom
+  };
+
+  // ========================================================================
+  // SHARED CSV EXPORT & DATE RANGE FILTER HELPERS
+  // ========================================================================
+  function csvCell(v) {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  window.SpendWiseExportCSV = function(filename, headers, rows) {
+    const lines = [headers.map(csvCell).join(',')];
+    (rows || []).forEach(r => lines.push(r.map(csvCell).join(',')));
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 100);
+  };
+
+  window.SpendWiseDateRange = {
+    getBounds: function(preset, customFrom, customTo) {
+      const now = new Date();
+      const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (!preset || preset === 'all') return { from: '', to: '' };
+      if (preset === 'this-month') {
+        const f = new Date(now.getFullYear(), now.getMonth(), 1);
+        const t = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        return { from: fmt(f), to: fmt(t) };
+      }
+      if (preset === 'last-30') {
+        const f = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+        const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return { from: fmt(f), to: fmt(t) };
+      }
+      if (preset === 'last-90') {
+        const f = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 89);
+        const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return { from: fmt(f), to: fmt(t) };
+      }
+      if (preset === 'custom') {
+        return { from: customFrom || '', to: customTo || '' };
+      }
+      return { from: '', to: '' };
+    },
+    matches: function(dateStr, bounds) {
+      if (!bounds || (!bounds.from && !bounds.to)) return true;
+      const d = String(dateStr || '').slice(0, 10);
+      if (!d) return false;
+      if (bounds.from && d < bounds.from) return false;
+      if (bounds.to && d > bounds.to) return false;
+      return true;
+    }
   };
 
   function bootExtras(){
