@@ -35,12 +35,20 @@ spendwise/
    *(The app creates the `spendwise` database and tables automatically on startup if MySQL credentials in `.env` are valid.)*
 
 ### Run on Localhost (Windows PowerShell)
+First-time virtual environment setup:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python app.py
+```
+*(If PowerShell blocks `Activate.ps1`, run without activating using `.\.venv\Scripts\pip.exe install -r requirements.txt` and `.\.venv\Scripts\python.exe app.py`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.)*
+
+Once `.venv` is already set up, start the server anytime with:
 ```powershell
 .\.venv\Scripts\python.exe app.py
 ```
 Then open **http://127.0.0.1:5000** or **http://localhost:5000** in your browser.
-
-*(Or activate the virtual environment first with `.\.venv\Scripts\Activate.ps1` and run `python app.py`.)*
 
 ### Linux / macOS (Bash)
 ```bash
