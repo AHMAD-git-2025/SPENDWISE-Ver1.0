@@ -311,7 +311,7 @@
             });
             const data = await res.json();
             if (!res.ok) {
-              showMessage(data.error || "Invalid email or password.", "error");
+              showMessage(data.message || data.error || "Invalid email or password.", "error");
               if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Log in";

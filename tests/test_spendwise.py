@@ -230,6 +230,49 @@ class SpendWiseTestCase(unittest.TestCase):
                 html = spendwise_app.render_template(tpl)
             self.assertEqual(html.count("/static/js/ui.js"), 1, tpl)
 
+    def test_register_validation_success_and_db_error_handling(self):
+        # Missing fields -> 400
+        bad = self.client.post("/api/register", json={"first_name": "A", "email": "a@example.com"})
+        self.assertEqual(bad.status_code, 400)
+
+        # Duplicate email -> 409
+        dup_cur = FakeCursor([[(1,)]])
+        spendwise_app.get_db_connection = lambda: FakeConn(dup_cur)
+        dup = self.client.post("/api/register", json={
+            "first_name": "Aarav",
+            "last_name": "Patel",
+            "email": "aarav@example.com",
+            "password": "password123"
+        })
+        self.assertEqual(dup.status_code, 409)
+        self.assertEqual(dup.get_json()["message"], "Email already registered")
+
+        # Valid registration -> 201
+        ok_cur = FakeCursor([[]])
+        ok_conn = FakeConn(ok_cur)
+        spendwise_app.get_db_connection = lambda: ok_conn
+        ok = self.client.post("/api/register", json={
+            "first_name": "Aarav",
+            "last_name": "Patel",
+            "email": "aarav@example.com",
+            "password": "password123"
+        })
+        self.assertEqual(ok.status_code, 201)
+        self.assertTrue(ok_conn.committed)
+
+        # Unconfigured / unreachable MySQL -> 503 with clear setup message instead of 500
+        def broken_db():
+            raise RuntimeError("Access denied for user 'root'@'localhost'")
+        spendwise_app.get_db_connection = broken_db
+        down = self.client.post("/api/register", json={
+            "first_name": "Aarav",
+            "last_name": "Patel",
+            "email": "aarav@example.com",
+            "password": "password123"
+        })
+        self.assertEqual(down.status_code, 503)
+        self.assertIn("Database connection failed", down.get_json()["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

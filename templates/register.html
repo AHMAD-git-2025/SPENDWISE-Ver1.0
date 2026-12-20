@@ -377,7 +377,7 @@
             });
             const data = await res.json();
             if (!res.ok) {
-              showMessage(data.error || "Could not create account.", "error");
+              showMessage(data.message || data.error || "Could not create account.", "error");
               if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Create Account";

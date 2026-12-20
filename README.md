@@ -26,6 +26,23 @@ spendwise/
 
 ## Local Development
 
+### Prerequisites (First-Time Setup)
+1. Install and start **MySQL 8 / MariaDB** on `localhost:3306`.
+2. Copy `env.example` to `.env` and set your MySQL `DB_PASSWORD`, `SECRET_KEY`, and `ADMIN_PASSWORD`:
+   ```powershell
+   Copy-Item env.example .env
+   ```
+   *(The app creates the `spendwise` database and tables automatically on startup if MySQL credentials in `.env` are valid.)*
+
+### Run on Localhost (Windows PowerShell)
+```powershell
+.\.venv\Scripts\python.exe app.py
+```
+Then open **http://127.0.0.1:5000** or **http://localhost:5000** in your browser.
+
+*(Or activate the virtual environment first with `.\.venv\Scripts\Activate.ps1` and run `python app.py`.)*
+
+### Linux / macOS (Bash)
 ```bash
 cd spendwise
 source .venv/bin/activate

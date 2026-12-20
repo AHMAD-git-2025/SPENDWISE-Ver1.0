@@ -602,12 +602,12 @@ def trial_api():
 @app.route("/api/register", methods=["POST"])
 def register_user():
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
-    first_name = data.get("first_name")
-    last_name = data.get("last_name")
-    email = data.get("email")
-    password = data.get("password")
+    first_name = str(data.get("first_name") or "").strip()[:50]
+    last_name = str(data.get("last_name") or "").strip()[:50]
+    email = str(data.get("email") or "").strip().lower()[:100]
+    password = str(data.get("password") or "")
 
     # Check that all fields are provided
     if not first_name or not last_name or not email or not password:
@@ -616,53 +616,77 @@ def register_user():
             "message": "All fields are required"
         }), 400
 
-    connection = get_db_connection()
-    cursor = connection.cursor()
-
-    # Check if email already exists
-    cursor.execute(
-        "SELECT id FROM users WHERE email = %s",
-        (email,)
-    )
-
-    existing_user = cursor.fetchone()
-
-    if existing_user:
-        cursor.close()
-        connection.close()
-
+    if len(password) < 6:
         return jsonify({
             "success": False,
-            "message": "Email already registered"
-        }), 409
+            "message": "Password must be at least 6 characters"
+        }), 400
 
-    # Hash password
-    hashed_password = generate_password_hash(password)
+    connection = None
+    cursor = None
+    try:
+        try:
+            connection = get_db_connection()
+        except Exception as db_exc:
+            # If the database doesn't exist yet on local MySQL, try initializing once
+            if getattr(db_exc, "errno", None) == 1049:
+                init_db()
+                connection = get_db_connection()
+            else:
+                raise
 
-    # Insert user
-    sql = """
-        INSERT INTO users
-        (first_name, last_name, email, password)
-        VALUES (%s, %s, %s, %s)
-    """
+        cursor = connection.cursor()
 
-    values = (
-        first_name,
-        last_name,
-        email,
-        hashed_password
-    )
+        try:
+            cursor.execute("SELECT id FROM users WHERE email = %s", (email,))
+        except Exception as tbl_exc:
+            # If users table hasn't been created yet, initialize schema once and retry
+            if getattr(tbl_exc, "errno", None) == 1146:
+                cursor.close()
+                connection.close()
+                init_db()
+                connection = get_db_connection()
+                cursor = connection.cursor()
+                cursor.execute("SELECT id FROM users WHERE email = %s", (email,))
+            else:
+                raise
 
-    cursor.execute(sql, values)
-    connection.commit()
+        if cursor.fetchone():
+            return jsonify({
+                "success": False,
+                "message": "Email already registered"
+            }), 409
 
-    cursor.close()
-    connection.close()
+        hashed_password = generate_password_hash(password)
+        cursor.execute(
+            """
+            INSERT INTO users (first_name, last_name, email, password)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (first_name, last_name, email, hashed_password)
+        )
+        connection.commit()
 
-    return jsonify({
-        "success": True,
-        "message": "Account created successfully"
-    }), 201
+        return jsonify({
+            "success": True,
+            "message": "Account created successfully"
+        }), 201
+    except Exception as exc:
+        if connection:
+            try:
+                connection.rollback()
+            except Exception:
+                pass
+        print("Register error:", exc)
+        return jsonify({
+            "success": False,
+            "message": "Database connection failed. Make sure MySQL is running and your .env credentials (DB_HOST, DB_USER, DB_PASSWORD, DB_NAME) are configured."
+        }), 503
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
 
 # ============================================================
 # DASHBOARD PAGE
@@ -1044,10 +1068,10 @@ def dashboard_api():
 @app.route("/api/login", methods=["POST"])
 def login_user():
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
-    email = data.get("email")
-    password = data.get("password")
+    email = str(data.get("email") or "").strip().lower()
+    password = str(data.get("password") or "")
 
     if not email or not password:
         return jsonify({
@@ -1055,18 +1079,28 @@ def login_user():
             "message": "Email and password are required"
         }), 400
 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
 
-    cursor.execute(
-        "SELECT id, first_name, last_name, email, password FROM users WHERE email = %s",
-        (email,)
-    )
-
-    user = cursor.fetchone()
-
-    cursor.close()
-    connection.close()
+        cursor.execute(
+            "SELECT id, first_name, last_name, email, password FROM users WHERE email = %s",
+            (email,)
+        )
+        user = cursor.fetchone()
+    except Exception as exc:
+        print("Login error:", exc)
+        return jsonify({
+            "success": False,
+            "message": "Database connection failed. Make sure MySQL is running and .env is configured."
+        }), 503
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
 
     if not user or not check_password_hash(user["password"], password):
         return jsonify({
